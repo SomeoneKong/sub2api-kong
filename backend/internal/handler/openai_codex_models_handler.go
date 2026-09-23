@@ -25,6 +25,7 @@ import (
 // manifest), a local fallback manifest is generated instead of failing the
 // request while the group still has a usable local model list (#5252).
 func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
+	kongStart := service.KongCodexCatalogNow() // [kong] 版本存档冷启动的前台预算从这里起算
 	if c.Request.Context().Err() != nil {
 		return
 	}
@@ -38,7 +39,8 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		return
 	}
 
-	ifNoneMatch := c.GetHeader("If-None-Match")
+	// [kong] 目录写出前还要折算上下文窗口，If-None-Match 只能对最终正文判定：
+	// 下面的构建函数一律传空串，由 writeCodexModelsResponse 统一判 304。
 	// 固定账号分支：开启后只用选定账号拉取 manifest，不经过调度器；
 	// 全部不可用/全部失败时按 FallbackToScheduler 决定回退调度器或返回错误。
 	if apiKey.Group.Platform == service.PlatformOpenAI &&
@@ -64,7 +66,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		} else {
 			// 让 ops 错误日志携带实际拉取成功的首个固定账号。
 			setOpsSelectedAccount(c, pinnedAccount.ID, pinnedAccount.Platform)
-			if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, pinnedManifest, ifNoneMatch); err != nil {
+			if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, pinnedManifest, ""); err != nil {
 				h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to build Codex models manifest")
 				return
 			}
@@ -80,7 +82,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		configuredManifest, configured, err := h.gatewayService.BuildGroupConfiguredCodexModelsManifest(
 			c.Request.Context(),
 			apiKey.Group,
-			ifNoneMatch,
+			"",
 		)
 		if err != nil {
 			if c.Request.Context().Err() != nil {
@@ -95,6 +97,12 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		}
 	}
 
+	// [kong] 版本存档：选得出对外版本就直接写出；选不出时纳管账号的拉取也经它的准入（DESIGN-codex-catalog-consensus.md）
+	kongCatalog, kongServed := h.kongServeCodexCatalog(c, apiKey.Group, kongStart)
+	if kongServed {
+		return
+	}
+
 	maxAccountSwitches := h.maxAccountSwitches
 	if maxAccountSwitches <= 0 {
 		maxAccountSwitches = 3
@@ -102,6 +110,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 	failedAccountIDs := make(map[int64]struct{})
 	switchCount := 0
 	var lastUpstreamErr error
+	kongManaged := kongCatalog.ColdStarted() // [kong] 这次请求试过版本存档纳管的账号
 
 	for {
 		account, err := h.gatewayService.SelectAccountForModelWithExclusions(c.Request.Context(), apiKey.GroupID, "", "", failedAccountIDs)
@@ -110,7 +119,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 				return
 			}
 			if lastUpstreamErr != nil {
-				if h.writeLocalCodexModelsFallback(c, apiKey.Group, lastUpstreamErr) {
+				if !kongManaged && h.writeLocalCodexModelsFallback(c, apiKey.Group, lastUpstreamErr) { // [kong]
 					return
 				}
 				h.errorResponse(c, infraerrors.Code(lastUpstreamErr), "upstream_error", infraerrors.Message(lastUpstreamErr))
@@ -124,7 +133,13 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 
 		// The client ETag represents the final group-specific body, so fetch the
 		// source manifest before applying local filtering and alias metadata.
-		manifest, err := h.gatewayService.FetchCodexModelsManifest(c.Request.Context(), account, c.Query("client_version"), "")
+		kongManaged = kongManaged || kongCatalog.Manages(account)                                                                                          // [kong]
+		manifest, kongExcluded, err := h.gatewayService.KongFetchCodexModelsManifest(c.Request.Context(), kongCatalog, account, c.Query("client_version")) // [kong]
+		// [kong] 纳管账号冷却中又没有观测：排除后继续选号，不计换号次数
+		if kongExcluded {
+			failedAccountIDs[account.ID] = struct{}{}
+			continue
+		}
 		if err != nil {
 			if c.Request.Context().Err() != nil {
 				return
@@ -140,11 +155,16 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 				// upstream without a usable /models endpoint must not break the
 				// client model picker while the group can describe its models
 				// locally (#5252).
-				if h.writeLocalCodexModelsFallback(c, apiKey.Group, err) {
+				// [kong] 试过纳管账号就不用本地目录：它会顶掉客户端自己缓存的完整目录，报错则客户端继续用缓存
+				if !kongManaged && h.writeLocalCodexModelsFallback(c, apiKey.Group, err) {
 					return
 				}
 			}
 			h.errorResponse(c, infraerrors.Code(err), "upstream_error", infraerrors.Message(err))
+			return
+		}
+		if kongManaged && service.CodexModelsManifestIsEmpty(manifest.Body) { // [kong] 试过纳管账号：空目录同样报错，不顶掉客户端的缓存
+			h.errorResponse(c, http.StatusBadGateway, "upstream_error", "Upstream returned an empty models manifest")
 			return
 		}
 		// A 2xx manifest with no models is as unusable as a failed request for
@@ -160,7 +180,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 			h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to apply model mappings")
 			return
 		}
-		if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, manifest, ifNoneMatch); err != nil {
+		if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, manifest, ""); err != nil {
 			h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to build Codex models manifest")
 			return
 		}
@@ -188,7 +208,7 @@ func (h *OpenAIGatewayHandler) writeLocalCodexModelsFallback(c *gin.Context, gro
 	manifest, configured, err := h.gatewayService.BuildLocalCodexModelsFallbackManifest(
 		c.Request.Context(),
 		group,
-		c.GetHeader("If-None-Match"),
+		"", // [kong] 由 writeCodexModelsResponse 判 304
 	)
 	if err != nil {
 		reqLog.Warn("openai.codex_models_local_fallback_failed", zap.Error(err), zap.NamedError("upstream_error", upstreamErr))
@@ -204,12 +224,12 @@ func (h *OpenAIGatewayHandler) writeLocalCodexModelsFallback(c *gin.Context, gro
 	return true
 }
 
-// writeCodexModelsResponse records the ETag the group's manifest is served with,
-// so codex.response.metadata events can be translated to it, and writes the
-// manifest response.
-func (h *OpenAIGatewayHandler) writeCodexModelsResponse(c *gin.Context, group *service.Group, manifest *service.OpenAIModelsResponse) {
-	if group != nil && h.gatewayService != nil {
-		h.gatewayService.RecordCodexModelsManifestETag(group.ID, manifest)
-	}
+// writeCodexModelsResponse writes the manifest response.
+//
+// [kong] 目录的唯一写出点：折算上下文窗口、按最终正文判 304 再写。不登记 ETag 的对应关系：对外目录由版本存档选出，
+// 与处理请求的那个账号的目录未必同源，按分组换算会把对不上的 ETag 告诉客户端；不登记时 codex.response.metadata
+// 里的 x-models-etag 被去掉，客户端按自己的目录缓存时限刷新。
+func (h *OpenAIGatewayHandler) writeCodexModelsResponse(c *gin.Context, _ *service.Group, manifest *service.OpenAIModelsResponse) {
+	service.KongFinalizeCodexModelsManifest(manifest, c.GetHeader("If-None-Match"))
 	writeOpenAIModelsResponse(c, manifest)
 }
