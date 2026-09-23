@@ -1158,6 +1158,7 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 				lastRequestID = resp.Header.Get("x-request-id")
 				if ctx.Err() == nil && c != nil && c.Writer != nil && !c.Writer.Written() {
 					writeOpenAIPassthroughResponseHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+					s.noteDeliveredOpenAICodexTurnState(c, account, c.Writer.Header())
 					contentType := resp.Header.Get("Content-Type")
 					if contentType == "" {
 						contentType = "application/json"
@@ -1342,6 +1343,7 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 	if c != nil && c.Writer != nil {
 		if lastRespHeader != nil {
 			responseheaders.WriteFilteredHeaders(c.Writer.Header(), lastRespHeader, s.responseHeaderFilter)
+			s.noteDeliveredOpenAICodexTurnState(c, account, c.Writer.Header())
 		}
 		// Ensure Content-Type is explicitly application/json after copying filtered
 		// upstream headers (which may carry text/event-stream from Codex SSE).
@@ -1964,6 +1966,7 @@ func (s *OpenAIGatewayService) extractOpenAIVideoTurnResponseJSON(
 				setOpsUpstreamError(c, http.StatusBadRequest, cyberMsg, truncateString(string(terminalPayload), 2048))
 				if c != nil && (c.Request == nil || c.Request.Context().Err() == nil) && c.Writer != nil && !c.Writer.Written() {
 					responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+					s.noteDeliveredOpenAICodexTurnState(c, account, c.Writer.Header())
 					c.Writer.Header().Set("Content-Type", "application/json")
 					msg := cyberMsg
 					if msg == "" {

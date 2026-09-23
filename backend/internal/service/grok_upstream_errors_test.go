@@ -280,6 +280,7 @@ func TestGrokContentPolicySSEErrorDoesNotMutateOrFailover(t *testing.T) {
 		context.Background(), c, account, "access-token", payload, len(payload),
 		"grok-4.5", "", "", "", "cache-id", 1,
 		nil,
+		"",
 		func(message []byte) error {
 			writes = append(writes, append([]byte(nil), message...))
 			return nil
