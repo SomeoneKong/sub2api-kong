@@ -17,6 +17,8 @@
 - **Codex 模型目录的版本存档与多数对外**（目录全文按版本存档，对外版本由分组内最高一档账号的观测计票决定，
   设计见 `DESIGN-codex-catalog-consensus.md`）
 - **发往官方 ChatGPT 后端的请求体 zstd 压缩**（省出站流量，见下文挂点一节）
+- **前端展示调整**（账号页：OpenAI Pro 20x / Pro 5x / Pro Max 只有 7d 主窗口，不显示 5h；管理员用量页：用户列可在列设置里隐
+  藏；延迟列的生成速度估计在共用的 `UsageTable.vue` 里，管理员与普通用户的用量页都会显示）
 - **OpenAI 账号会话数上限**（软上限，设计见 `DESIGN-openai-session-limit.md`）
 - **codex 响应的 `x-reasoning-included`**（设计见 `DESIGN-codex-reasoning-included.md`）
 - **OpenAI 请求体快速路径**（跳过必然不改写的处理、复用顶层查找，设计见 `DESIGN-openai-request-body-fastpath.md`）
@@ -215,6 +217,14 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
   上游的 `gateway.upstream_gzip_request_hosts`（缺省空）也不要加 `chatgpt.com`：它在最底层把明文压成 gzip，被拒后的明文重发
   会再次被压缩，逐请求字节数也会把它预读正文算成线上字节。
 - **开关**：环境变量 `KONG_OPENAI_REQUEST_ZSTD`，不设置为开，false 关闭，写错则关闭并记错误日志。
+
+### 前端展示调整
+
+- 代码在 `features/openai-usage-window/`、`features/usage-latency/`，碰上游的点分两类。**追加**：
+  `AccountUsageCell.vue` 与 `UsageTable.vue` 各一行 import，`UsageTable.vue` 延迟列网格里的「速度」一行（接在
+  上游的「输出 TPS」之后：上游是输出 token ÷ 总耗时，含排队与首字等待；这里除以去掉首字的生成时长，口径不同，
+  两行并存），`i18n/locales/{en,zh}/dashboard.ts` 的 `usage` 段各两个键。**替换**：`AccountUsageCell.vue` OpenAI
+  OAuth 分支 5h 进度条的 `v-if` 条件、管理员 `views/admin/UsageView.vue` 的 `ALWAYS_VISIBLE` 去掉 `user`。
 
 ### OpenAI 账号会话数上限
 
