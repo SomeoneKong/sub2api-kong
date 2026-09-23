@@ -64,10 +64,11 @@ def plan(args):
         if sha != tagged_sha:
             raise ValueError('checkout does not match the selected release tag')
         committed = VERSION_FILE.read_text().strip()
-        if committed != version:
+        expected = re.sub(r'-kong\.[0-9]+\Z', '', version)  # [kong] tag 带 -kong.<n>，VERSION 文件保持上游版本号
+        if committed != expected:
             # Source builds of the tag (go build, archives, Docker builds without .git)
             # embed this file, so the tagged commit itself must carry the new version.
-            message = (f'{VERSION_FILE} at {tag} is {committed!r}, expected {version!r}; '
+            message = (f'{VERSION_FILE} at {tag} is {committed!r}, expected {expected!r}; '
                        'commit the VERSION bump first, then tag that commit')
             if not args.allow_version_mismatch:
                 raise ValueError(message)

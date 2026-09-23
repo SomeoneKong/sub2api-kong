@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -127,6 +128,16 @@ class ReleaseMatrixTest(unittest.TestCase):
         with patch.object(subprocess, 'check_output', return_value='a' * 40 + '\n'):
             with self.assertRaisesRegex(ValueError, "is '9.8.6', expected '9.8.7'"):
                 release.plan(args)
+
+    def test_kong_tag_matches_upstream_version_file(self):  # [kong]
+        release.VERSION_FILE.write_text('9.8.6\n')
+        with patch.dict(os.environ, {'GITHUB_OUTPUT': 'outputs'}), patch.object(subprocess, 'check_output', return_value='a' * 40 + '\n'):
+            release.plan(argparse.Namespace(ref='v9.8.6-kong.2', dry_run=False, simple=True, allow_version_mismatch=False))
+            self.assertEqual(release.VERSION_FILE.read_text(), '9.8.6-kong.2\n')
+            release.VERSION_FILE.write_text('9.8.6\n')
+            for ref, expected in (('v9.8.7-kong.1', '9.8.7'), ('v9.8.6-kong.typo', '9.8.6-kong.typo'), ('v9.8.6-kong.1.2', '9.8.6-kong.1.2')):
+                with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, f"expected '{re.escape(expected)}'"):
+                    release.plan(argparse.Namespace(ref=ref, dry_run=False, simple=True, allow_version_mismatch=False))
 
     def test_manual_release_of_older_tag_warns_and_uses_tag_version(self):
         release.VERSION_FILE.write_text('9.8.6\n')
