@@ -632,6 +632,7 @@ func shouldAutoPauseOpenAIAccountByQuota(ctx context.Context, account *Account) 
 		now := time.Now()
 		utilization5h, has5h := resolveOpenAIQuotaUtilization(account.Extra, "5h", now)
 		utilization7d, has7d := resolveOpenAIQuotaUtilization(account.Extra, "7d", now)
+		has7d = has7d && !kongPlanSkip7d(ctx, account) // [kong] credits 层的账号不按 7d 暂停
 		if !config.Disabled5h && has5h && utilization5h >= config.Threshold5h {
 			notifyOpenAIAutoResetFromScheduler(account.ID)
 			return true, openAIQuotaAutoPauseDecision{window: "5h", threshold: config.Threshold5h, utilization: utilization5h, reason: "quota_auto_reset_pending_5h"}
@@ -671,7 +672,7 @@ func shouldAutoPauseOpenAIAccountByQuota(ctx context.Context, account *Account) 
 	// default exists. The disable flag is per-window so an account can opt out of
 	// only 5h or only 7d auto-pause.
 	disabled5h := resolveAccountExtraBool(account.Extra, "auto_pause_5h_disabled")
-	disabled7d := resolveAccountExtraBool(account.Extra, "auto_pause_7d_disabled")
+	disabled7d := resolveAccountExtraBool(account.Extra, "auto_pause_7d_disabled") || kongPlanSkip7d(ctx, account) // [kong] credits 层的账号不按 7d 暂停
 	threshold5h, threshold7d := resolveOpenAIQuotaAutoPauseThresholds(ctx, account)
 	now := time.Now()
 	if !disabled5h && threshold5h > 0 {
@@ -999,7 +1000,7 @@ func resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel string) strin
 
 func (s *OpenAIGatewayService) selectAccountForModelWithExclusions(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability, preferLowUpstreamRate bool) (*Account, error) {
 	account, stickyHit, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, preferLowUpstreamRate)
-	if err == nil && !stickyHit {
+	if err == nil && !stickyHit && !kongPlanInEffect() { // [kong] 计划生效时这里选出的账号没经两轮排序，只复用、不新绑
 		s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, account, OpenAIUpstreamTransportAny)
 	}
 	return account, err
@@ -1121,6 +1122,9 @@ func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID 
 	if groupID != nil && s.needsUpstreamChannelRestrictionCheck(ctx, groupID) &&
 		s.isUpstreamModelRestrictedByChannel(ctx, *groupID, account, requestedModel, requireCompact) {
 		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+		return nil
+	}
+	if !s.kongPlanReuseSticky(ctx, groupID, sessionHash, account, true) { // [kong] 暂停或入层之前的绑定：不删绑定
 		return nil
 	}
 
@@ -1272,7 +1276,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		}
 	}
 	ctx = withOpenAIImageSizeStickyAccount(ctx, stickyAccountID)
-	if s.concurrencyService == nil || !cfg.LoadBatchEnabled {
+	if (s.concurrencyService == nil || !cfg.LoadBatchEnabled) && !kongPlanInEffect() { // [kong] 计划输入生效时走完整的尝试循环
 		account, stickyHit, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, preferLowUpstreamRate)
 		if err != nil {
 			return nil, err
@@ -1284,16 +1288,20 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			}
 			return markStickySessionHit(selection, stickyHit), err
 		}
-		result, err := s.tryAcquireAccountSlot(ctx, account.ID, account.Concurrency)
+		result, err := s.tryAcquireAccountSlot(kongDeferSessionLiveness(ctx), account.ID, KongEffectiveConcurrency(account)) // [kong] 生效上限
 		if err == nil && result != nil && result.Acquired {
-			return finish(s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc))
+			selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
+			if selectErr == nil && selection != nil && s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) {
+				selection.ReleaseFunc = s.kongAttachSessionLiveness(ctx, account.ID, selection.ReleaseFunc) // [kong]
+			}
+			return finish(selection, selectErr)
 		}
 		if stickyAccountID > 0 && stickyAccountID == account.ID && s.concurrencyService != nil {
 			waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, account.ID)
 			if waitingCount < cfg.StickySessionMaxWaiting {
 				return finish(s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
 					AccountID:      account.ID,
-					MaxConcurrency: account.Concurrency,
+					MaxConcurrency: KongEffectiveConcurrency(account), // [kong] 生效上限
 					Timeout:        cfg.StickySessionWaitTimeout,
 					MaxWaiting:     cfg.StickySessionMaxWaiting,
 				}))
@@ -1301,7 +1309,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		}
 		return finish(s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
 			AccountID:      account.ID,
-			MaxConcurrency: account.Concurrency,
+			MaxConcurrency: KongEffectiveConcurrency(account), // [kong] 生效上限
 			Timeout:        cfg.FallbackWaitTimeout,
 			MaxWaiting:     cfg.FallbackMaxWaiting,
 		}))
@@ -1353,14 +1361,19 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
 					} else if !parentHealthyForShadow(account, s.parentAccountLookup(ctx)) {
 						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+					} else if !s.kongPlanReuseSticky(ctx, groupID, sessionHash, account, true) { // [kong] 暂停或入层之前的绑定：不删绑定，落到第 2 层
 					} else {
-						result, err := s.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
+						result, err := s.tryAcquireAccountSlot(kongDeferSessionLiveness(ctx), accountID, KongEffectiveConcurrency(account)) // [kong] 生效上限
 						if err == nil && result != nil && result.Acquired {
 							selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
 							if selectErr != nil {
 								return nil, selectErr
 							}
-							_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
+							if s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) { // [kong] 传输不兼容时不登记会话与续期
+								s.kongSessionTouch(ctx, account, sessionHash) // [kong] 会话上限：已有会话放行登记（用数据库复核后的 account）
+								selection.ReleaseFunc = s.kongAttachSessionLiveness(ctx, account.ID, selection.ReleaseFunc)
+								_ = s.refreshStickySessionTTL(ctx, groupID, sessionHash, openaiStickySessionTTL)
+							}
 							return markStickySessionHit(selection, true), nil
 						}
 
@@ -1368,10 +1381,13 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						if waitingCount < cfg.StickySessionMaxWaiting {
 							selection, selectErr := s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
 								AccountID:      accountID,
-								MaxConcurrency: account.Concurrency,
+								MaxConcurrency: KongEffectiveConcurrency(account), // [kong] 生效上限
 								Timeout:        cfg.StickySessionWaitTimeout,
 								MaxWaiting:     cfg.StickySessionMaxWaiting,
 							})
+							if selectErr == nil && selection != nil && s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) { // [kong] 传输不兼容时不登记会话
+								s.kongSessionTouch(ctx, account, sessionHash) // [kong] 会话上限：已有会话放行登记（用数据库复核后的 account）
+							}
 							return markStickySessionHit(selection, true), selectErr
 						}
 						stickySpillover = true
@@ -1382,6 +1398,10 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	}
 
 	// ============ Layer 2: Load-aware selection ============
+	// [kong] 账号消耗节奏：第 2 层的重排与决策记录挂钩（kong_openai_account_pace_select.go），
+	// 未启用时全部是空操作。
+	kongPace := s.kongPaceBegin(ctx, groupID, sessionHash, requestedModel, stickySpillover)
+	defer kongPace.finish()
 	// Per-pass parent-health cache to avoid repeated DB calls when multiple shadow
 	// accounts share the same parent.
 	parentCacheL2 := make(map[int64]*Account)
@@ -1434,6 +1454,9 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	if len(candidates) == 0 {
 		return nil, noAvailableOpenAISelectionError(requestedModel, false, filterStats.summary(""))
 	}
+	// [kong] 会话数上限：候选分成有余量段与满额段，第 2、3 层共用（kong_openai_session_limit.go）。
+	kongSess := s.kongSessionGateBegin(ctx, sessionHash, candidates, kongPace)
+	kongPlan := s.kongPlanBegin(ctx, candidates, kongSess, kongPace) // [kong] 计划输入生效时的两轮排序（kong_plan_order.go）
 	rateOrder := openAILegacyUpstreamRateOrder{}
 	if preferLowUpstreamRate {
 		rateOrder = newOpenAILegacyUpstreamRateOrder(candidates, time.Now(), s.openAIOAuthSchedulingRateMultiplier(ctx))
@@ -1443,11 +1466,12 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	for _, acc := range candidates {
 		accountLoads = append(accountLoads, AccountWithConcurrency{
 			ID:             acc.ID,
-			MaxConcurrency: acc.EffectiveLoadFactor(),
+			MaxConcurrency: kongEffectiveLoadFactor(acc), // [kong] 生效上限
 		})
 	}
 
 	tryAcquireFromLoadMap := func(loadMap map[int64]*AccountLoadInfo) (*AccountSelectionResult, bool, error) {
+		kongPlan.keepLoads(candidates, loadMap) // [kong] 决策记录：过滤满并发之前的全部候选
 		var available []accountWithLoad
 		for _, acc := range candidates {
 			loadInfo := loadMap[acc.ID]
@@ -1461,6 +1485,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 				})
 			}
 		}
+		available = kongPlan.preferRoomLoads(kongSess, available) // [kong] 有余量段非空时只在段内选；计划生效时不过滤、按桶分组
 
 		if len(available) == 0 {
 			return nil, false, nil
@@ -1486,6 +1511,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			}
 		})
 		shuffleWithinSortGroups(available)
+		available = kongPace.reorder(available, rateOrder) // [kong] 同优先级段内按额度进度、并发与会话占用重排
 		if rateOrder.enabled {
 			sort.SliceStable(available, func(i, j int) bool {
 				return rateOrder.compare(available[i].account, available[j].account) < 0
@@ -1510,8 +1536,13 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		} else {
 			selectionOrder = append(selectionOrder, available...)
 		}
+		selectionOrder = kongPlan.sequenceLoads(selectionOrder) // [kong] 计划生效时按桶重排为尝试序列
+		kongPace.finalOrder(selectionOrder)                     // [kong]
 
 		for _, item := range selectionOrder {
+			if !kongPlan.next(item.account.ID) { // [kong] 未降到这一段的重试位置跳过
+				continue
+			}
 			fresh := s.resolveFreshSchedulableOpenAIAccount(ctx, item.account, platform, requestedModel, false, requiredCapability)
 			if fresh == nil {
 				continue
@@ -1523,14 +1554,24 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			if needsUpstreamCheck && s.isUpstreamModelRestrictedByChannel(ctx, *groupID, fresh, requestedModel, requireCompact) {
 				continue
 			}
-			result, err := s.tryAcquireAccountSlot(ctx, fresh.ID, fresh.Concurrency)
+			result, err := s.tryAcquireAccountSlot(kongDeferSessionLiveness(ctx), fresh.ID, KongEffectiveConcurrency(fresh)) // [kong] 生效上限
 			if err == nil && result != nil && result.Acquired {
 				selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, fresh, result.ReleaseFunc)
 				if selectErr != nil {
 					return nil, true, selectErr
 				}
-				if !stickySpillover {
-					s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport)
+				if s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) { // [kong] 传输不兼容时不登记会话与计入节奏
+					if !kongPlan.confirm(ctx, kongSess, fresh) { // [kong] 名额被别的新会话先占或数据库复核降层：放槽，换下一个
+						if selection.ReleaseFunc != nil {
+							selection.ReleaseFunc()
+						}
+						continue
+					}
+					selection.ReleaseFunc = s.kongAttachSessionLiveness(ctx, fresh.ID, selection.ReleaseFunc) // [kong]
+					kongPace.acquired(fresh.ID)                                                               // [kong]
+					if !stickySpillover {
+						s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport)
+					}
 				}
 				return selection, true, nil
 			}
@@ -1538,8 +1579,9 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		return nil, true, nil
 	}
 
-	loadMap, err := s.concurrencyService.GetAccountsLoadBatch(ctx, accountLoads)
+	loadMap, err := s.kongPlanLoadBatch(ctx, cfg.LoadBatchEnabled, accountLoads) // [kong] 计划生效、本该走非批量分支时按负载读取失败处理
 	if err != nil {
+		kongPace.loadFailed() // [kong]
 		ordered := append([]*Account(nil), candidates...)
 		sortAccountsByPriorityAndLastUsed(ordered, false)
 		if rateOrder.enabled {
@@ -1550,7 +1592,11 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		if requireCompact {
 			ordered = prioritizeOpenAICompactAccounts(ordered)
 		}
+		ordered = kongPlan.preferRoomAccounts(kongSess, ordered) // [kong]
 		for _, acc := range ordered {
+			if !kongPlan.next(acc.ID) { // [kong]
+				continue
+			}
 			fresh := s.resolveFreshSchedulableOpenAIAccount(ctx, acc, platform, requestedModel, false, requiredCapability)
 			if fresh == nil {
 				continue
@@ -1562,14 +1608,24 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			if needsUpstreamCheck && s.isUpstreamModelRestrictedByChannel(ctx, *groupID, fresh, requestedModel, requireCompact) {
 				continue
 			}
-			result, err := s.tryAcquireAccountSlot(ctx, fresh.ID, fresh.Concurrency)
+			result, err := s.tryAcquireAccountSlot(kongDeferSessionLiveness(ctx), fresh.ID, KongEffectiveConcurrency(fresh)) // [kong] 生效上限
 			if err == nil && result != nil && result.Acquired {
 				selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, fresh, result.ReleaseFunc)
 				if selectErr != nil {
 					return nil, selectErr
 				}
-				if !stickySpillover {
-					s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport)
+				if s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) { // [kong] 传输不兼容时不登记会话与计入节奏
+					if !kongPlan.confirm(ctx, kongSess, fresh) { // [kong]
+						if selection.ReleaseFunc != nil {
+							selection.ReleaseFunc()
+						}
+						continue
+					}
+					selection.ReleaseFunc = s.kongAttachSessionLiveness(ctx, fresh.ID, selection.ReleaseFunc) // [kong]
+					kongPace.acquired(fresh.ID)                                                               // [kong]
+					if !stickySpillover {
+						s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport)
+					}
 				}
 				return selection, nil
 			}
@@ -1600,7 +1656,11 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	if requireCompact {
 		candidates = prioritizeOpenAICompactAccounts(candidates)
 	}
+	candidates = kongPlan.roomFirst(kongSess, candidates) // [kong] 有余量的在前，满额的兜底（溢出）；计划生效时按尝试序列
 	for _, acc := range candidates {
+		if !kongPlan.next(acc.ID) { // [kong]
+			continue
+		}
 		fresh := s.resolveFreshSchedulableOpenAIAccount(ctx, acc, platform, requestedModel, false, requiredCapability)
 		if fresh == nil {
 			continue
@@ -1612,12 +1672,21 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		if needsUpstreamCheck && s.isUpstreamModelRestrictedByChannel(ctx, *groupID, fresh, requestedModel, requireCompact) {
 			continue
 		}
-		return s.newSelectionResult(ctx, groupID, fresh, false, nil, &AccountWaitPlan{
+		selection, selectErr := s.newSelectionResult(ctx, groupID, fresh, false, nil, &AccountWaitPlan{
 			AccountID:      fresh.ID,
-			MaxConcurrency: fresh.Concurrency,
+			MaxConcurrency: KongEffectiveConcurrency(fresh), // [kong] 生效上限
 			Timeout:        cfg.FallbackWaitTimeout,
 			MaxWaiting:     cfg.FallbackMaxWaiting,
 		})
+		if selectErr != nil {
+			return nil, selectErr
+		}
+		if selection != nil && s.isOpenAIAccountTransportCompatible(selection.Account, requiredTransport) { // [kong] 传输不兼容时不登记会话
+			if !kongPlan.confirm(ctx, kongSess, fresh) { // [kong]
+				continue
+			}
+		}
+		return selection, nil
 	}
 
 	if requireCompact && baseCandidateCount > 0 {
