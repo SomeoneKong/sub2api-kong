@@ -273,6 +273,7 @@ func (s *OpenAIGatewayService) uploadOpenAIAPIKeyVideoFile(
 			setOpsUpstreamError(c, resp.StatusCode, cyberMsg, truncateString(string(errBody), 2048))
 			if ctx.Err() == nil && c != nil && c.Writer != nil && !c.Writer.Written() {
 				writeOpenAIPassthroughResponseHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+				s.noteDeliveredOpenAICodexTurnState(c, account, c.Writer.Header())
 				respCT := resp.Header.Get("Content-Type")
 				if respCT == "" {
 					respCT = "application/json"
@@ -667,6 +668,7 @@ func (s *OpenAIGatewayService) forwardOpenAIAPIKeyVideoRead(
 			setOpsUpstreamError(c, resp.StatusCode, cyberMsg, truncateString(string(errBody), 2048))
 			if ctx.Err() == nil && c != nil && c.Writer != nil && !c.Writer.Written() {
 				writeOpenAIPassthroughResponseHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+				s.noteDeliveredOpenAICodexTurnState(c, account, c.Writer.Header())
 				contentType := resp.Header.Get("Content-Type")
 				if contentType == "" {
 					contentType = "application/json"
@@ -770,6 +772,7 @@ func (s *OpenAIGatewayService) forwardOpenAIAPIKeyVideoRead(
 			setOpsUpstreamError(c, http.StatusBadRequest, cyberMsg, truncateString(string(finalPayload), 2048))
 			if ctx.Err() == nil && c != nil && c.Writer != nil && !c.Writer.Written() {
 				responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+				s.noteDeliveredOpenAICodexTurnState(c, account, c.Writer.Header())
 				c.Writer.Header().Set("Content-Type", "application/json")
 				msg := cyberMsg
 				if msg == "" {
@@ -822,6 +825,7 @@ func (s *OpenAIGatewayService) forwardOpenAIAPIKeyVideoRead(
 	}
 	if c != nil && c.Writer != nil && !c.Writer.Written() {
 		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		s.noteDeliveredOpenAICodexTurnState(c, account, c.Writer.Header())
 		c.Writer.Header().Set("Content-Type", "application/json")
 		c.Data(http.StatusOK, "application/json", finalPayload)
 	}
