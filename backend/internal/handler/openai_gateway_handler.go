@@ -463,6 +463,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "Request body is empty")
 		return
 	}
+	defer service.KongRegisterRequestBody(body)() // [kong] 登记入站请求体，见 DESIGN §3.7
 
 	// Reject invalid UTF-8 before JSON transformation so malformed bytes do not
 	// become retryable upstream errors.
@@ -2115,6 +2116,9 @@ func containsCodexCallOutputLiterals(body []byte, toolNames []string) bool {
 }
 
 func normalizeCodexCallOutputBootstrap(body []byte, isCandidate func(map[string]any) bool, allowHistoricalContext bool) ([]byte, bool) {
+	if !service.KongCodexCallOutputBootstrapMayApply(body, isCandidate) { // [kong] 没有候选项时必然不改写，见 DESIGN §3.1
+		return body, false
+	}
 	if !hasUniqueJSONMembers(body) {
 		return body, false
 	}
