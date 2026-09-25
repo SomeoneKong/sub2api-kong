@@ -2188,7 +2188,7 @@ func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *
 		}
 	}
 	needsOrphanCleanup := account != nil && account.IsOpenAIOAuthLike() &&
-		openAIResponsesInputMayNeedOrphanCleanup(normalized)
+		kongOrphanCleanupMayApply(normalized) && openAIResponsesInputMayNeedOrphanCleanup(normalized) // [kong] 先用快速路径的判定，见 DESIGN §3.3
 	if needsOrphanCleanup || openAIResponsesInputMayNeedTruncation(normalized) {
 		var reqBody map[string]any
 		if err := decodeOpenAIJSONUseNumber(normalized, &reqBody); err != nil {
@@ -3289,6 +3289,9 @@ func openAIRequestBodyMayContainEmptyBase64DataURI(body []byte) bool {
 func openAIRequestBodyMayContainInputImageToken(body []byte) bool {
 	if bytes.Contains(body, []byte("input_image")) {
 		return true
+	}
+	if kongFastpathOn(kongFastpathImage) { // [kong] 只有字母或下划线写成 Unicode 转义时才可能拼出 input_image，见 DESIGN §3.11
+		return kongMayContainEscapedWordChar(body)
 	}
 	// JSON 字符串任意字符都可能被 unicode escape；只有能拼出可见 ASCII 字符的 \u
 	// 才可能藏住 input_image，此时交给 gjson 解码后的结构扫描兜底。
