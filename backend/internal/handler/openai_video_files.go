@@ -104,6 +104,9 @@ func (h *OpenAIGatewayHandler) prepareResponsesVideoRead(
 	if h == nil || h.gatewayService == nil || !openaivideo.MayContainVideoReference(body) {
 		return false, nil, false
 	}
+	if !service.KongVideoReadMayApply(body) { // [kong] 只有小写字母或下划线写成 Unicode 转义时才可能拼出 video_read / input_video_reference
+		return false, nil, false
+	}
 	fileID, matched, refErr := openaivideo.Reference(body)
 	if !matched {
 		return false, nil, false

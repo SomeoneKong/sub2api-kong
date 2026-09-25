@@ -88,6 +88,12 @@ func sanitizeOpenAIResponsesInputItemIDsWithInput(body []byte, input gjson.Resul
 	if !bytes.Contains(inputBytes, openAIResponsesIDFieldBytes) && !bytes.Contains(inputBytes, openAIResponsesCallIDFieldBytes) && !JSONMayEscapePlainASCII(inputBytes) {
 		return body, false, nil
 	}
+	if kongInputItemIDsClean(body, input) { // [kong] 见 DESIGN §3.10
+		return body, false, nil
+	}
+	if out, changed, ok := kongSpliceInputItemIDs(body, input); ok { // [kong] 一次拼出结果，见 DESIGN-openai-request-body-memory §2.4
+		return out, changed, nil
+	}
 
 	type inputItem struct {
 		raw         string
