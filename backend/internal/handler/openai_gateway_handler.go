@@ -3437,6 +3437,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			return
 		}
 		kongPlanWS := h.gatewayService.KongPlanWSBegin(ctx, account) // [kong] 记下建连时的定层与窗口序号
+		kongTurnAllowed := func(turnCtx context.Context) bool {      // [kong] 额度资格与入层、降档哨兵关调度的逐轮复核
+			return h.gatewayService.KongPlanWSTurnAllowed(turnCtx, account, kongPlanWS) && h.gatewayService.KongWSTurnSchedulable(turnCtx, account)
+		}
 		accountMaxConcurrency := account.Concurrency
 		if selection.WaitPlan != nil && selection.WaitPlan.MaxConcurrency > 0 {
 			accountMaxConcurrency = selection.WaitPlan.MaxConcurrency
@@ -3676,7 +3679,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 						zap.String("reason", reason))
 					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account is no longer eligible for this connection, please reconnect", nil)
 				}
-				if !h.gatewayService.KongPlanWSTurnAllowed(turnCtx, account, kongPlanWS) { // [kong] 额度资格与入层复核
+				if !kongTurnAllowed(turnCtx) { // [kong] 已不可用的先拒绝，不占用户的等待名额
 					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account is no longer eligible for this connection, please reconnect", nil)
 				}
 				turnPricing.freeze(turnAt)
@@ -3692,6 +3695,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				}
 				if !userAcquired {
 					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "too many concurrent requests, please retry later", nil)
+				}
+				if !kongTurnAllowed(turnCtx) { // [kong] 等用户槽可能长达一分钟，拿到之后再查一次
+					if userReleaseFunc != nil {
+						userReleaseFunc()
+					}
+					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account is no longer eligible for this connection, please reconnect", nil)
 				}
 				accountReleaseFunc, accountAcquired, err := h.concurrencyHelper.TryAcquireAccountSlot(ctx, account.ID, service.KongWSTurnConcurrency(account, accountMaxConcurrency)) // [kong] 生效上限
 				if err != nil {
@@ -3883,6 +3892,10 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, wsForwardModel, false, nil), false, nil, err)
 					}
 					if !ensureUserSlotHeld() {
+						return
+					}
+					if !kongTurnAllowed(ctx) { // [kong] 重试前同样可能等过用户槽
+						closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, "account is no longer eligible for this connection, please reconnect")
 						return
 					}
 					if currentAccountRelease == nil {
