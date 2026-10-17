@@ -26,15 +26,17 @@ func (s *OpenAIGatewayService) sendOpenAIUpstream(request *http.Request, proxyUR
 	if s.pluginManager != nil {
 		response, handled, err := s.pluginManager.RoundTripOpenAIOAuth(request.Context(), request, proxyURL, account)
 		if handled {
+			kongCountPluginSend(request.Context(), account) // [kong] 逐请求字节数：插件发送只计次数
 			return response, err
 		}
 	}
+	kongPlainLen := request.ContentLength // [kong] 逐请求字节数要的明文长度，在压缩之前取
 	// Compress only what goes over the wire, after every step that reads or
 	// rewrites the body (including plugins) has run.
 	if err := applyCodexRequestCompression(request, account); err != nil {
 		return nil, err
 	}
-	return s.httpUpstream.Do(request, proxyURL, account.ID, account.Concurrency)
+	return s.kongDoUpstreamCounted(request, proxyURL, account, kongPlainLen) // [kong] 逐请求字节数
 }
 
 // doOpenAIAccountTestUpstream 让 OpenAI OAuth 账号测试与真实转发使用同一插件路径。
