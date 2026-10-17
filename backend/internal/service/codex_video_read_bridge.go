@@ -1519,6 +1519,7 @@ func (s *OpenAIGatewayService) doOpenAIVideoDirectHTTP(
 	reqCtx := WithHTTPUpstreamProfile(req.Context(), HTTPUpstreamProfileOpenAI)
 	reqCtx = WithHTTPUpstreamRedirectsDisabled(reqCtx)
 	req = req.WithContext(reqCtx)
+	kongPlainLen := req.ContentLength // [kong] 逐请求字节数要的明文长度，在压缩之前取
 	if allowCodexCompression && account.IsCodexRequestCompressionEnabled() && isCodexResponsesUpstreamRequest(req) {
 		lease := openaivideo.WorkingLeaseFromContext(reqCtx)
 		origLen := req.ContentLength
@@ -1544,7 +1545,7 @@ func (s *OpenAIGatewayService) doOpenAIVideoDirectHTTP(
 			}
 		}
 	}
-	resp, err := s.httpUpstream.Do(req, proxyURL, account.ID, account.Concurrency)
+	resp, err := s.kongDoUpstreamCounted(req, proxyURL, account, kongPlainLen) // [kong] 逐请求字节数
 	if err != nil {
 		return nil, err
 	}
