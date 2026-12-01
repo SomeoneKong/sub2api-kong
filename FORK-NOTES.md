@@ -42,7 +42,7 @@
   `DESIGN-openai-fingerprint-monitor.md`）
 - **fork 自身必须适配的部分**（版本检查、发布标识）
 
-另有四个可提给上游的修复，排在定制清单最前面（见下文挂点一节的前三小节），上游合并后在 rebase 时丢掉。
+另有五个可提给上游的修复，排在定制清单最前面（见下文挂点一节的前四小节），上游合并后在 rebase 时丢掉。
 
 有三处是**结构性的、不随上游版本变化的约束**，值得写在这里而不是只留在 commit 里：
 
@@ -125,6 +125,20 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 
 - **透传主循环经心跳安装前取得的 writer（`w`）写出**，这种写法不会自动停拍：不经 `c.Writer` 的写出之前都要先 `stopKeepalive()`。
   上游在透传里新增这类写出点时照此处理。
+
+### 可提给上游的内容审核停止修复
+
+`ContentModerationService` 加 `Stop()`，service 包测试里会起后台协程的构造都注册 `t.Cleanup(svc.Stop)`。这个提交只改
+上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之删除。
+
+- **起因是 race 下测试程序崩溃**：构造函数起的 32 个 worker 与清理协程原先永不退出，每秒读一次 `time.Now()`；
+  `request_log_retention` 的测试用 `timezone.Init` 改 `time.Local`，race 构建下偶尔读到被撕裂的值，整个 service 包的
+  测试程序段错误退出。`Stop` 关闭停止通道、等 worker 与清理协程退出，再取放一次 `runtimeRefreshMu` 等在途的快照刷新；
+  生产装配不调用它。
+- **跟进新基线时复核**：上游在测试里新增 `NewContentModerationService(settingRepo, repo, …)`（前两个参数都不为 nil
+  才起协程）而没有收尾的，补 `t.Cleanup(svc.Stop)`；构造后还要改服务字段的，先 `Stop` 再改。上游在构造函数里新起
+  后台协程的，纳入 `workers` 等待并监听 `stopCh`。这个提交的行相对基线算本 fork 的代码，漏补时竞态会经过 worker 的
+  包装帧、让 race 判红。
 
 ### codex 票的被动观测
 
