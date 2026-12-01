@@ -38,6 +38,8 @@
 - **API Key 项目统计页**（每个 key 的模型 × 档位分布与 token 曲线，设计见 `DESIGN-api-key-project-stats.md`）
 - **OpenAI 账号降档哨兵**（上游不认服务分组里某个账号自己刚签发的票时关掉它的调度、测指纹确认，只止损不恢复，设计见
   `DESIGN-account-downgrade-guard.md`）
+- **指纹巡测**（按固定节奏给每个 OpenAI OAuth 账号跑指纹测试、留存原文，异常时加密采样与扩散检查，只记录不处置，设计见
+  `DESIGN-openai-fingerprint-monitor.md`）
 - **fork 自身必须适配的部分**（版本检查、发布标识）
 
 另有四个可提给上游的修复，排在定制清单最前面（见下文挂点一节的前三小节），上游合并后在 rebase 时丢掉。
@@ -488,6 +490,23 @@ routes）与 `features/openai-downgrade-guard/`，主动探测加在 `kong_finge
   触发器覆盖。
 - **开关**：环境变量 `KONG_DOWNGRADE_GUARD`（缺省 `observe`：判定、探测、测指纹、记事件，不关调度；`on` 才关；`off` 不启动），
   服务分组 `KONG_DOWNGRADE_GUARD_GROUP_ID` 不设时只判定、记录。其余参数见设计第 7 节。
+
+### 指纹巡测
+
+设计见 `DESIGN-openai-fingerprint-monitor.md`。新逻辑在 `kong_fingerprint_monitor*.go`（service、repository）、
+`kong_fingerprint_handler.go` 的三个只读端点与 `admin_kong_fingerprint.go` 的三行路由，迁移 912；指纹测试器（来源、指纹结论、
+`context`、各份 novelty）与 novelty 本身（`kong_fingerprint_text.go`）都是 fork 自己的文件。碰上游的点：
+
+- **装配**（`wire_gen.go`）：没设 `KONG_FINGERPRINT_MONITOR=off`、配置合法、目标模型都在指纹库里且指纹测试器可用时建巡测并 `Start`；
+  `SetMonitor` 交给指纹 handler（巡测没启动时状态端点返回 `enabled: false`，导出端点照常）；cleanup 里
+  `StopKongFingerprintMonitor`，与哨兵等其他组件并行停止，都在关库之前完成。
+- **借用上游额度服务的内部件，不改它**（`kong_fingerprint_monitor_quota.go`）：`OpenAIQuotaService` 的
+  `privacyClientFactory`、`buildCodexCommonHeaders`、`chatGPTUsageURL`、`openaiQuotaUpstreamTimeout`、`CacheCreditsSnapshot`，
+  加上 fork 的 `KongQuotaAccountLock`。巡测用账号存着的 access token 读用量，不经 token provider（那条路在令牌过期又没有刷新
+  令牌时会把账号置为错误）。
+- **rebase 时复核**：上游改用量接口的地址、请求头或响应结构（`OpenAIQuotaUsage`）时，巡测的额度读取跟着走同一份；上游改
+  `CacheCreditsSnapshot` 的写回内容时，确认它仍只写读数与 credits 余额、不触发用卡。
+- **开关**：环境变量 `KONG_FINGERPRINT_MONITOR`（缺省 `on`，`off` 关闭），其余参数见设计第 8 节。
 
 ## 本地验证的已知差异
 
