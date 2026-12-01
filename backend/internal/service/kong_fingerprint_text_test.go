@@ -26,6 +26,8 @@ type kongFPGoldenAnswerRow struct {
 	Sections      map[string]string             `json:"sections"`
 	SectionScores map[string]map[string]float64 `json:"section_scores"`
 	Part          map[string]float64            `json:"part"`
+	// Novelty 是 ood.py 的 novelty，拆不出题时为 null。
+	Novelty *float64 `json:"novelty"`
 }
 
 type kongFPGoldenDecisionRow struct {
@@ -149,6 +151,13 @@ func TestKongFingerprintTextGoldenAnswers(t *testing.T) {
 				kongFPCloseMaps(t, "第 "+name+" 题得分", scored.Sections[name], want)
 			}
 			kongFPCloseMaps(t, "整份得分", scored.Scores, a.Part)
+			novelty, ok := bank.Novelty(a.Text)
+			if ok != (a.Novelty != nil) {
+				t.Fatalf("novelty 有无 = %v，期望 %v", ok, a.Novelty != nil)
+			}
+			if ok && math.Abs(novelty-*a.Novelty) > 1e-12 {
+				t.Fatalf("novelty = %.17g，期望 %.17g", novelty, *a.Novelty)
+			}
 		})
 	}
 }

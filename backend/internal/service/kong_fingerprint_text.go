@@ -134,6 +134,47 @@ func (b *KongFingerprintBank) ScoreAnswer(text string) kongTextPartScore {
 	return out
 }
 
+// Novelty 是一份合并回答不像库内任何模型的程度（与 sub2api-probe-lab/fingerprint/ood.py 的 measure 一致）：每道题的相邻词对里，
+// 库内所有模型在这道题上都没写过的比例，各题等权平均。分词只认直撇号，同一句话用直撇号或弯撇号会切出不同的词对，所以把撇号
+// 统一成两种写法各算一遍、取较小者。拆不出题或没有词对时 ok 为 false。
+func (b *KongFingerprintBank) Novelty(text string) (value float64, ok bool) {
+	for _, variant := range []string{strings.ReplaceAll(text, "'", "’"), strings.ReplaceAll(text, "’", "'")} {
+		if v, has := b.noveltyOf(variant); has && (!ok || v < value) {
+			value, ok = v, true
+		}
+	}
+	return value, ok
+}
+
+func (b *KongFingerprintBank) noveltyOf(text string) (float64, bool) {
+	split := kongTextSplit(text, b.sections)
+	var sum float64
+	n := 0
+	for ti, name := range b.sections {
+		body, has := split[name]
+		if !has {
+			continue
+		}
+		bigrams := kongTextFeatures(body)[kongTextBigramFamily]
+		if bigrams.total == 0 {
+			continue
+		}
+		vocab := b.tables[ti][kongTextBigramFamily].logProb
+		unseen := 0
+		for _, key := range bigrams.keys {
+			if _, seen := vocab[key]; !seen {
+				unseen += bigrams.counts[key]
+			}
+		}
+		sum += float64(unseen) / float64(bigrams.total)
+		n++
+	}
+	if n == 0 {
+		return 0, false
+	}
+	return sum / float64(n), true
+}
+
 // kongTextClassProb 是第一层的一类与它的概率。
 type kongTextClassProb struct {
 	Class       string
