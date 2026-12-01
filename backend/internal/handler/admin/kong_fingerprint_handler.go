@@ -19,9 +19,17 @@ import (
 // 的空闲超时不至于在那期间断开连接。
 const kongFingerprintKeepAlive = 15 * time.Second
 
-// KongFingerprintHandler 处理账号指纹测试。tester 为 nil（指纹库不可用）时端点返回 503。
+// KongFingerprintHandler 处理账号指纹测试与指纹巡测。tester 为 nil（指纹库不可用）时测试端点返回 503；巡测没开时
+// 状态端点返回 enabled: false，导出端点照常可用。
 type KongFingerprintHandler struct {
-	tester *service.KongFingerprintTester
+	tester  *service.KongFingerprintTester
+	monitor *service.KongFingerprintMonitor
+	records service.KongFPRecordsReader
+}
+
+// SetMonitor 接上指纹巡测（可以为 nil）与测试记录的导出。
+func (h *KongFingerprintHandler) SetMonitor(monitor *service.KongFingerprintMonitor, records service.KongFPRecordsReader) {
+	h.monitor, h.records = monitor, records
 }
 
 // NewKongFingerprintHandler 创建处理器。
@@ -110,4 +118,83 @@ func (h *KongFingerprintHandler) Test(c *gin.Context) {
 			}
 		}
 	}
+}
+
+// MonitorStatus 返回指纹巡测的状态（设计见 DESIGN-openai-fingerprint-monitor.md §5）。
+// GET /api/v1/admin/kong/fingerprint/monitor
+func (h *KongFingerprintHandler) MonitorStatus(c *gin.Context) {
+	if h == nil || h.monitor == nil {
+		response.Success(c, service.KongFPMStatus{GeneratedAt: time.Now().UTC(), Accounts: []service.KongFPMAccountStatus{},
+			Recent: []service.KongFPMEvent{}})
+		return
+	}
+	response.Success(c, h.monitor.Status())
+}
+
+// Records 导出开始已超过 1 小时的测试，连同全部份，给离线分析用。按 (started_at, verification_id) 翻页：next 是下一页的
+// after_started、after_id，为空表示取完了。limit 缺省 200，超过 1000 按 1000。
+// GET /api/v1/admin/kong/fingerprint/records?origin=&account_id=&model=&after_started=&after_id=&limit=
+func (h *KongFingerprintHandler) Records(c *gin.Context) {
+	if h == nil || h.records == nil {
+		response.Error(c, http.StatusServiceUnavailable, "测试记录不可用")
+		return
+	}
+	f := service.KongFPRecordFilter{Origin: c.Query("origin"), Model: c.Query("model"), AfterID: c.Query("after_id"),
+		Limit: service.KongFPRecordsDefaultLimit}
+	if v := c.Query("account_id"); v != "" {
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || id <= 0 {
+			response.BadRequest(c, "account_id 不合法")
+			return
+		}
+		f.AccountID = id
+	}
+	if v := c.Query("after_started"); v != "" || f.AfterID != "" {
+		t, err := time.Parse(time.RFC3339Nano, v)
+		if err != nil || f.AfterID == "" {
+			response.BadRequest(c, "after_started（RFC3339 时刻）与 after_id 要一起给，取上一页 next 里的两个值")
+			return
+		}
+		f.AfterStarted = t
+	}
+	if v := c.Query("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			response.BadRequest(c, "limit 不合法")
+			return
+		}
+		f.Limit = min(n, service.KongFPRecordsMaxLimit)
+	}
+	records, err := h.records.ListFingerprintRecords(c.Request.Context(), f)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out := gin.H{"records": records}
+	if n := len(records); n > 0 && n >= f.Limit {
+		last := records[n-1]
+		out["next"] = gin.H{"after_started": last.StartedAt.UTC().Format(time.RFC3339Nano), "after_id": last.VerificationID}
+	}
+	response.Success(c, out)
+}
+
+// MonitorSlots 返回这段时间里的平时时隙（原定时刻、结果、测试或跳过原因），纳入与移出由时隙推出。
+// GET /api/v1/admin/kong/fingerprint/monitor/slots?since=&until=
+func (h *KongFingerprintHandler) MonitorSlots(c *gin.Context) {
+	if h == nil || h.records == nil {
+		response.Error(c, http.StatusServiceUnavailable, "测试记录不可用")
+		return
+	}
+	since, err1 := time.Parse(time.RFC3339Nano, c.Query("since"))
+	until, err2 := time.Parse(time.RFC3339Nano, c.Query("until"))
+	if err1 != nil || err2 != nil || !since.Before(until) {
+		response.BadRequest(c, "since、until 要是 RFC3339 时刻，且 since 早于 until")
+		return
+	}
+	slots, err := h.records.ListMonitorSlots(c.Request.Context(), since, until)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(c, gin.H{"slots": slots})
 }

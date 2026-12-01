@@ -327,6 +327,22 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		}
 	}
 	adminHandlers.KongDowngradeGuard = admin.NewKongDowngradeGuardHandler(kongDowngradeGuard)
+	// [kong] 指纹巡测（DESIGN-openai-fingerprint-monitor.md）：配置不合法、目标不在指纹库里或指纹测试不可用时不启动，状态端点返回
+	// enabled: false；测试记录的导出照常可用。
+	kongFingerprintMonitorRepository := repository.NewKongFingerprintMonitorRepository(db)
+	var kongFingerprintMonitor *service.KongFingerprintMonitor
+	if kongFPMCfg, err := service.KongFingerprintMonitorConfigFromEnv(); err != nil {
+		log.Printf("kong fingerprint monitor: 配置不合法，巡测不启动: %v", err)
+	} else if kongFPMCfg.Enabled {
+		kongFingerprintMonitor, err = service.NewKongFingerprintMonitor(kongFPMCfg, kongFingerprintTester, accountRepository,
+			service.NewKongFPMQuotaReader(openAIQuotaService, service.NewKongFingerprintUpstream(httpUpstream, proxyRepository, tlsFingerprintProfileService)),
+			kongFingerprintMonitorRepository)
+		if err != nil {
+			log.Printf("kong fingerprint monitor: 巡测不启动: %v", err)
+			kongFingerprintMonitor = nil
+		}
+	}
+	adminHandlers.KongFingerprint.SetMonitor(kongFingerprintMonitor, kongFingerprintMonitorRepository)
 	// [kong] 账号消耗节奏：同样手工装配。协程总是启动——配置文件（数据目录下的
 	// openai-account-pace.yaml）可以之后再放，放进去一分钟内生效；文件不存在时不重排，但下面接上的计划组件记账照常推进。
 	kongPace := service.NewKongOpenAIAccountPace(repository.NewKongPaceRepository(db), repository.NewKongPaceStore(redisClient), concurrencyService, service.KongPaceConfigPath(setup.GetDataDir()))
@@ -344,6 +360,9 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	service.SetKongPlanRuntime(kongPlanStore, kongPlanLedger, kongPace, repository.NewKongPlanBindingStore(redisClient), settingService.GetAccountSchedulingThresholds, settingService.GetOpenAIQuotaAutoPauseSettings, kongPlanStats)
 	kongPace.Start()
 	service.NewKongPlanBalanceRefresher(openAIQuotaService, accountRepository).Start()
+	if kongFingerprintMonitor != nil { // [kong] 在账本与计划运行时装配完成后再启动，避免首拍额度读取与 SetKongPlanLedger 竞态
+		kongFingerprintMonitor.Start()
+	}
 	// [kong] 会话数上限：复用上游 Anthropic 会话限制的那份计数缓存。
 	openAIGatewayService.SetKongSessionLimitCache(sessionLimitCache)
 	// [kong] 请求存活续期：并发槽与会话登记在请求进行中续期（DESIGN-request-liveness.md）。
@@ -799,6 +818,10 @@ func provideAppLifecycle(
 			if opencodeGoUsage != nil {
 				opencodeGoUsage.Stop()
 			}
+			return nil
+		}},
+		{"KongFingerprintMonitor", func() error {
+			service.StopKongFingerprintMonitor()
 			return nil
 		}},
 	}
