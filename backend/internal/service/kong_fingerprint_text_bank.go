@@ -39,6 +39,9 @@ const (
 // kongTextFamilies 是评分用的特征族，顺序与库文件的 families 一致。
 var kongTextFamilies = []string{"word", "bigram"}
 
+// kongTextBigramFamily 是相邻词对在 kongTextFamilies 里的位置，novelty 只看这一族。
+const kongTextBigramFamily = 1
+
 // KongFingerprintChallenge 是一份挑战：题目全文与请求条件都来自指纹库，换题就是换库。
 type KongFingerprintChallenge struct {
 	ID     string

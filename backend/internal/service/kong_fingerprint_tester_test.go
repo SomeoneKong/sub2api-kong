@@ -434,6 +434,21 @@ func TestKongFingerprintTruncatedPart(t *testing.T) {
 		if part := kongFPPartEvents(events)[0]; part.Valid || part.InvalidReason != KongProbeInvalidTruncated || part.Error == "" {
 			t.Fatalf("截断的一份的事件 = %+v", part)
 		}
+		if p.Novelty == nil {
+			t.Fatal("截断的一份拆得出题，也要算 novelty")
+		}
+	})
+	t.Run("超时留下的半份也算 novelty，拆不出题的为空", func(t *testing.T) {
+		half := kongFPStep{answer: &KongUpstreamAnswer{Text: "### 1\nThank you for the update on the schedule", StatusCode: 200}, err: context.DeadlineExceeded}
+		_, store, _, _ := kongFPRunSteps(t, kongFPTestTarget, half)
+		if store.probes[0].Novelty == nil {
+			t.Fatal("超时留下的半份拆得出题，要算 novelty")
+		}
+		none := kongFPStep{answer: &KongUpstreamAnswer{Text: "no sections here", StatusCode: 200}, err: context.DeadlineExceeded}
+		_, store, _, _ = kongFPRunSteps(t, kongFPTestTarget, none)
+		if store.probes[0].Novelty != nil {
+			t.Fatalf("拆不出题时 novelty 为空，得到 %v", *store.probes[0].Novelty)
+		}
 	})
 	t.Run("回报的模型照样作数", func(t *testing.T) {
 		step := kongFPAnswer(t, "gpt-6-sol#0", "gpt-6-astra")
@@ -579,5 +594,58 @@ func TestKongFingerprintPersistErrorSurfaces(t *testing.T) {
 	kongFPCheckResult(t, got, KongFingerprintExecCompleted, kongFingerprintEndConfident, KongFingerprintVerdictMatch, 1)
 	if got.PersistError == "" {
 		t.Fatal("落库失败应体现在结论里")
+	}
+}
+
+func TestKongFingerprintTestContext(t *testing.T) {
+	account := kongFPOAuthAccount(1, nil)
+	account.Schedulable = true
+	account.Credentials = map[string]any{"plan_type": "pro", "subscription_expires_at": "2026-12-20T00:00:00Z"}
+	store := &kongFPFakeStore{}
+	tester := newKongFPTestTester(t, &kongFPFakeUpstream{steps: []kongFPStep{kongFPAnswer(t, "gpt-6-sol#0", "")}}, store,
+		kongFPFakeAccounts{1: account})
+	kongFPRun(t, context.Background(), tester, 1, kongFPTestTarget)
+	c := store.tests[0].Context
+	if store.tests[0].Origin != KongFingerprintOriginManual || c["plan_type"] != "pro" ||
+		c["subscription_expires_at"] != "2026-12-20T00:00:00Z" || c["schedulable"] != true {
+		t.Fatalf("人工测试也要记开测时的账号快照：origin=%q context=%v", store.tests[0].Origin, c)
+	}
+}
+
+func TestKongFingerprintSummaryMatchesStored(t *testing.T) {
+	// 巡测当场归类用的摘要与重启补归类读的库内记录是同一份证据：结论、各份回报名、有效性与 novelty 一致。
+	cases := map[string][]kongFPStep{
+		"回报名对不上": {kongFPAnswer(t, "gpt-6-sol#0", "gpt-6-astra")},
+		"正常判定":   {kongFPAnswer(t, "gpt-6-sol#0", ""), kongFPAnswer(t, "gpt-6-sol#1", "")},
+		"回报后超时": {kongFPAnswer(t, "gpt-6-sol#0", ""), {answer: &KongUpstreamAnswer{Text: "### 1\nThank you for the update",
+			ReportedModel: kongFPTestTarget, StatusCode: 200}, err: context.DeadlineExceeded}},
+	}
+	for name, steps := range cases {
+		t.Run(name, func(t *testing.T) {
+			store := &kongFPFakeStore{}
+			tester := newKongFPTestTester(t, &kongFPFakeUpstream{steps: steps}, store, kongFPFakeAccounts{1: kongFPOAuthAccount(1, nil)})
+			run, err := tester.BeginFor(context.Background(), 1, kongFPTestTarget, KongFingerprintOriginMonitor)
+			if err != nil {
+				t.Fatal(err)
+			}
+			run.Execute(context.Background(), func(KongFingerprintTestEvent) {})
+			sum := run.Summary()
+			if len(store.finished) != 1 || sum.Result == nil {
+				t.Fatalf("要收尾一次：finished=%d result=%v", len(store.finished), sum.Result)
+			}
+			if sum.FingerprintDecided != store.finished[0].Decided {
+				t.Fatalf("指纹结论：摘要 %q，库 %q", sum.FingerprintDecided, store.finished[0].Decided)
+			}
+			if len(sum.Parts) != len(store.probes) {
+				t.Fatalf("份数：摘要 %d，库 %d", len(sum.Parts), len(store.probes))
+			}
+			for i, part := range sum.Parts {
+				p := store.probes[i]
+				same := (part.Novelty == nil) == (p.Novelty == nil) && (part.Novelty == nil || *part.Novelty == *p.Novelty)
+				if part.ReportedModel != p.ReportedModel || part.Valid != p.CountedInAverage || !same {
+					t.Fatalf("第 %d 份：摘要 %+v，库 reported=%q valid=%v novelty=%v", i+1, part, p.ReportedModel, p.CountedInAverage, p.Novelty)
+				}
+			}
+		})
 	}
 }
