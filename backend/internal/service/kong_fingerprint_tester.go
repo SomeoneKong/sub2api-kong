@@ -104,7 +104,16 @@ type KongFingerprintProbe struct {
 	OutputTokens     *int
 	// ReportedModel 是上游在这一份响应里回报的模型；空表示没观测到。
 	ReportedModel string
+	// Novelty 是这一份不像库内任何模型的程度（KongFingerprintBank.Novelty）；拆不出题时为空。
+	Novelty *float64
 }
+
+// 指纹测试的来源，记在 kong_fingerprint_tests.origin。
+const (
+	KongFingerprintOriginManual  = "manual"
+	KongFingerprintOriginGuard   = "guard"
+	KongFingerprintOriginMonitor = "monitor"
+)
 
 // KongFingerprintTestRecord 是一次测试的记录，写入 kong_fingerprint_tests，与各份探测按 VerificationID 关联。
 type KongFingerprintTestRecord struct {
@@ -118,6 +127,13 @@ type KongFingerprintTestRecord struct {
 	EndReason      string
 	Verdict        string
 	RuleVersion    string
+	// Origin 是发起方（KongFingerprintOrigin*）。
+	Origin string
+	// Decided 是指纹自己的结论：两层判定给出结论时它指向的候选，回报名对不上时也照记；没给出结论时为空。
+	// 对外结果里的 Decided 在回报名对不上时为空，两者口径不同。
+	Decided string
+	// Context 是发起方在开测时附上的快照，原样落库；可以为空。
+	Context map[string]any
 }
 
 // KongFingerprintTestStore 是指纹测试的持久化面（repository/kong_codex_ticket_repo.go）。
@@ -230,13 +246,41 @@ type KongFingerprintRun struct {
 	t       *KongFingerprintTester
 	account *Account
 	model   string
+	origin  string
+	id      string
+	context map[string]any
+	summary KongFingerprintRunSummary
 }
 
-// Begin 校验目标与账号并占住账号。账号在执行环境里只读这一次：中途改了账号或代理，不影响进行中的测试。
+// KongFingerprintRunSummary 是 Execute 结束后整次测试的证据摘要，给巡测归类用。
+type KongFingerprintRunSummary struct {
+	TestID    string
+	StartedAt time.Time
+	// Result 是推给管理端的同一份结论；Execute 没走到收尾时为 nil。
+	Result *KongFingerprintTestResult
+	// FingerprintDecided 同 KongFingerprintTestRecord.Decided。
+	FingerprintDecided string
+	Parts              []KongFingerprintRunPart
+}
+
+// KongFingerprintRunPart 是一份挑战的摘要。
+type KongFingerprintRunPart struct {
+	ReportedModel string
+	// Valid 表示这一份计入了归因（拆出的题够数）。
+	Valid   bool
+	Novelty *float64
+}
+
+// Begin 是管理后台发起的测试，见 BeginFor。
+func (t *KongFingerprintTester) Begin(ctx context.Context, accountID int64, model string) (*KongFingerprintRun, error) {
+	return t.BeginFor(ctx, accountID, model, KongFingerprintOriginManual)
+}
+
+// BeginFor 校验目标与账号并占住账号，origin 是发起方。账号在执行环境里只读这一次：中途改了账号或代理，不影响进行中的测试。
 //
 // 影子账号没有自己的凭据（读母账号的），测它的母账号即可。Agent Identity 账号不持有 access token，每个
 // 请求都要现场签名，签名流程会登记或恢复 task、改动账号状态，所以不在测试范围内。
-func (t *KongFingerprintTester) Begin(ctx context.Context, accountID int64, model string) (*KongFingerprintRun, error) {
+func (t *KongFingerprintTester) BeginFor(ctx context.Context, accountID int64, model, origin string) (*KongFingerprintRun, error) {
 	model = strings.TrimSpace(model)
 	if !t.bank.HasModel(model) {
 		return nil, ErrKongFingerprintTarget
@@ -248,8 +292,20 @@ func (t *KongFingerprintTester) Begin(ctx context.Context, accountID int64, mode
 	if _, busy := t.running.LoadOrStore(account.ID, struct{}{}); busy {
 		return nil, ErrKongFingerprintBusy
 	}
-	return &KongFingerprintRun{t: t, account: account, model: model}, nil
+	return &KongFingerprintRun{t: t, account: account, model: model, origin: origin, id: t.newID()}, nil
 }
+
+// ID 是这次测试的 verification_id，开测前就已确定。
+func (r *KongFingerprintRun) ID() string { return r.id }
+
+// Account 是开测时读到的账号。
+func (r *KongFingerprintRun) Account() *Account { return r.account }
+
+// SetContext 在 Execute 之前附上开测快照，随测试行一起落库。
+func (r *KongFingerprintRun) SetContext(c map[string]any) { r.context = c }
+
+// Summary 是 Execute 结束后的证据摘要。
+func (r *KongFingerprintRun) Summary() KongFingerprintRunSummary { return r.summary }
 
 // kongFingerprintState 是一次执行过程中的累计状态。
 type kongFingerprintState struct {
@@ -271,15 +327,20 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 
 	bank := t.bank
 	rec := &KongFingerprintTestRecord{
-		VerificationID: t.newID(), AccountID: r.account.ID, TargetModel: r.model,
+		VerificationID: r.id, AccountID: r.account.ID, TargetModel: r.model,
 		ProxyID: kongCopyInt64Ptr(r.account.ProxyID), StartedAt: t.now(), RuleVersion: kongFingerprintRuleVersion,
+		Origin: r.origin, Context: kongFingerprintTestContext(r.account, r.context),
 	}
+	r.summary = KongFingerprintRunSummary{TestID: rec.VerificationID, StartedAt: rec.StartedAt}
 	st := &kongFingerprintState{}
 	st.notePersist(t.persist(func(pctx context.Context) error { return t.store.InsertFingerprintTest(pctx, rec) }))
 	emit(KongFingerprintTestEvent{Type: "started", TestID: rec.VerificationID, TargetModel: r.model, MaxParts: bank.MaxParts()})
 
 	finish := func(execution, reason, detail, verdict string) {
 		rec.Execution, rec.EndReason, rec.Verdict, rec.FinishedAt = execution, reason, verdict, t.now()
+		if st.decision.Verdict != "" {
+			rec.Decided = st.decision.Decided
+		}
 		st.notePersist(t.persist(func(pctx context.Context) error { return t.store.FinishFingerprintTest(pctx, rec) }))
 		result := &KongFingerprintTestResult{
 			Execution: execution, EndReason: reason, Detail: detail, Verdict: verdict,
@@ -290,8 +351,9 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 			result.Decided = st.decision.Decided
 		}
 		slog.Info("kong fingerprint: 指纹测试结束", "account_id", r.account.ID, "target_model", r.model,
-			"test_id", rec.VerificationID, "execution", execution, "end_reason", reason, "verdict", verdict,
+			"test_id", rec.VerificationID, "origin", r.origin, "execution", execution, "end_reason", reason, "verdict", verdict,
 			"decided", result.Decided, "parts", st.parts)
+		r.summary.Result, r.summary.FingerprintDecided = result, rec.Decided
 		emit(KongFingerprintTestEvent{Type: "done", TestID: rec.VerificationID, Result: result})
 	}
 
@@ -322,10 +384,13 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 		}
 		part := &KongFingerprintTestPart{Index: i + 1, ChallengeID: challenge.ID}
 		if answer != nil {
-			// 即使这一份最终不可用，也先把原始回答留下来。
+			// 即使这一份最终不可用，也先把原始回答留下来；拆得出题就算 novelty（断流、超时留下的半份也算）。
 			probe.AnswerText = answer.Text
 			probe.LatencyMs, probe.OutputTokens, probe.ReportedModel = kongIntPtr(answer.LatencyMs), answer.OutputTokens, answer.ReportedModel
 			part.StatusCode, part.LatencyMs, part.OutputTokens, part.ReportedModel = answer.StatusCode, answer.LatencyMs, answer.OutputTokens, answer.ReportedModel
+			if novelty, ok := bank.Novelty(answer.Text); ok {
+				probe.Novelty = &novelty
+			}
 		}
 
 		// 规则 1：这一份请求失败（发送失败、上游非 2xx、超时）或被取消，测试到此为止。
@@ -338,6 +403,7 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 				part.Error = runErr.Error()
 			}
 			st.notePersist(t.persist(func(pctx context.Context) error { return t.store.InsertFingerprintProbe(pctx, probe) }))
+			r.summary.Parts = append(r.summary.Parts, KongFingerprintRunPart{ReportedModel: probe.ReportedModel, Novelty: probe.Novelty})
 			emit(KongFingerprintTestEvent{Type: "part", TestID: rec.VerificationID, Part: part})
 			switch {
 			case cancelled:
@@ -367,6 +433,8 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 			probe.CumProbability = kongFingerprintDecidingProbability(st.decision)
 		}
 		st.notePersist(t.persist(func(pctx context.Context) error { return t.store.InsertFingerprintProbe(pctx, probe) }))
+		r.summary.Parts = append(r.summary.Parts, KongFingerprintRunPart{
+			ReportedModel: probe.ReportedModel, Valid: probe.CountedInAverage, Novelty: probe.Novelty})
 		part.SectionCount, part.Valid = probe.DigitCount, probe.CountedInAverage
 		if probe.InvalidReason != nil {
 			part.InvalidReason = *probe.InvalidReason
@@ -416,6 +484,20 @@ func (t *KongFingerprintTester) takeAnswer(st *kongFingerprintState, probe *Kong
 	attribution := t.bank.PartAttribution(scored.Scores)
 	probe.PartAttribution = &attribution
 	st.valid = append(st.valid, scored.Scores)
+}
+
+// kongFingerprintTestContext 是测试行的 context：开测时账号的套餐、订阅期末与是否可调度（各来源都记），再并上发起方附的内容
+// （巡测的准入快照、时隙等）。
+func kongFingerprintTestContext(account *Account, extra map[string]any) map[string]any {
+	c := map[string]any{
+		"plan_type":               account.GetCredential("plan_type"),
+		"subscription_expires_at": account.GetCredential("subscription_expires_at"),
+		"schedulable":             account.Schedulable,
+	}
+	for k, v := range extra {
+		c[k] = v
+	}
+	return c
 }
 
 // kongFingerprintDecidingProbability 是决定结论的那个概率：进入第二层后取这一对里较高的，否则取第一层最高者。

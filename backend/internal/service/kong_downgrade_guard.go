@@ -1184,7 +1184,7 @@ func (g *KongDowngradeGuard) ListEvents(ctx context.Context, accountID int64, li
 type kongGuardTesterRunner struct{ t *KongFingerprintTester }
 
 func (r kongGuardTesterRunner) Begin(ctx context.Context, accountID int64, model string) (kongGuardFPRun, error) {
-	run, err := r.t.Begin(ctx, accountID, model)
+	run, err := r.t.BeginFor(ctx, accountID, model, KongFingerprintOriginGuard)
 	if err != nil {
 		return nil, err
 	}
