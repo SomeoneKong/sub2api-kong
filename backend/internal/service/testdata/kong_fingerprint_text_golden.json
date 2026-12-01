@@ -149,7 +149,8 @@
     "gpt-5.6-sol": -123.01520333728621,
     "gpt-5.6-terra": -127.00985016816611,
     "gpt-5.6-luna": -124.99599597945158
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.2-sol#1",
@@ -299,7 +300,8 @@
     "gpt-5.6-sol": -120.23304823135973,
     "gpt-5.6-terra": -126.22162999224474,
     "gpt-5.6-luna": -124.22259632733432
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.2-sol#2",
@@ -449,7 +451,8 @@
     "gpt-5.6-sol": -122.48184010999185,
     "gpt-5.6-terra": -125.45710951877736,
     "gpt-5.6-luna": -124.98478710314677
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.2-astra#0",
@@ -599,7 +602,8 @@
     "gpt-5.6-sol": -130.42825463519512,
     "gpt-5.6-terra": -131.60559899752613,
     "gpt-5.6-luna": -131.7935990757678
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.2-astra#1",
@@ -749,7 +753,8 @@
     "gpt-5.6-sol": -130.33725469913227,
     "gpt-5.6-terra": -132.12592667447615,
     "gpt-5.6-luna": -131.73100909980874
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.2-astra#2",
@@ -899,7 +904,8 @@
     "gpt-5.6-sol": -131.6969584115623,
     "gpt-5.6-terra": -131.18432102805448,
     "gpt-5.6-luna": -131.3242983589176
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.1-sol#0",
@@ -1049,7 +1055,8 @@
     "gpt-5.6-sol": -115.23199982001705,
     "gpt-5.6-terra": -116.77460867660999,
     "gpt-5.6-luna": -120.52841022452327
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.1-sol#1",
@@ -1199,7 +1206,8 @@
     "gpt-5.6-sol": -116.13870721870738,
     "gpt-5.6-terra": -118.7444208303574,
     "gpt-5.6-luna": -119.71768949904182
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.1-sol#2",
@@ -1349,7 +1357,8 @@
     "gpt-5.6-sol": -115.3030869430157,
     "gpt-5.6-terra": -118.4919673409958,
     "gpt-5.6-luna": -121.54421997328163
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-astra#0",
@@ -1499,7 +1508,8 @@
     "gpt-5.6-sol": -115.18589366900316,
     "gpt-5.6-terra": -119.74944107666636,
     "gpt-5.6-luna": -121.16663352247821
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-astra#1",
@@ -1649,7 +1659,8 @@
     "gpt-5.6-sol": -118.91203911385952,
     "gpt-5.6-terra": -121.08792437772188,
     "gpt-5.6-luna": -122.67149246222759
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-astra#2",
@@ -1799,7 +1810,8 @@
     "gpt-5.6-sol": -120.04144525055213,
     "gpt-5.6-terra": -120.08519533870935,
     "gpt-5.6-luna": -123.56594934728561
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.1-terra#0",
@@ -1949,7 +1961,8 @@
     "gpt-5.6-sol": -106.48141762822635,
     "gpt-5.6-terra": -108.39619131770237,
     "gpt-5.6-luna": -111.41325767217896
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.1-terra#1",
@@ -2099,7 +2112,8 @@
     "gpt-5.6-sol": -108.9442759976109,
     "gpt-5.6-terra": -115.27292118541075,
     "gpt-5.6-luna": -116.62692070003358
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6.1-terra#2",
@@ -2249,7 +2263,8 @@
     "gpt-5.6-sol": -108.53326317697046,
     "gpt-5.6-terra": -111.81960611349582,
     "gpt-5.6-luna": -114.70555717786041
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-sol#0",
@@ -2399,7 +2414,8 @@
     "gpt-5.6-sol": -104.05960559332277,
     "gpt-5.6-terra": -114.4301577557246,
     "gpt-5.6-luna": -111.4921295753306
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-sol#1",
@@ -2549,7 +2565,8 @@
     "gpt-5.6-sol": -106.66276661802442,
     "gpt-5.6-terra": -116.2746712589689,
     "gpt-5.6-luna": -113.44007768665278
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-sol#2",
@@ -2699,7 +2716,8 @@
     "gpt-5.6-sol": -105.39497662774102,
     "gpt-5.6-terra": -113.83543336449156,
     "gpt-5.6-luna": -110.21557233228864
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-luna#0",
@@ -2849,7 +2867,8 @@
     "gpt-5.6-sol": -103.15476590427372,
     "gpt-5.6-terra": -108.77811732096231,
     "gpt-5.6-luna": -103.64274699674189
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-luna#1",
@@ -2999,7 +3018,8 @@
     "gpt-5.6-sol": -104.60957360909939,
     "gpt-5.6-terra": -111.2525094493835,
     "gpt-5.6-luna": -105.9288224194972
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-luna#2",
@@ -3149,7 +3169,8 @@
     "gpt-5.6-sol": -101.6910656922779,
     "gpt-5.6-terra": -109.3965965507355,
     "gpt-5.6-luna": -105.25806786359317
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-sol#0",
@@ -3299,7 +3320,8 @@
     "gpt-5.6-sol": -83.70234541844705,
     "gpt-5.6-terra": -103.89778059251299,
     "gpt-5.6-luna": -105.08431465947189
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-sol#1",
@@ -3449,7 +3471,8 @@
     "gpt-5.6-sol": -82.9337126985401,
     "gpt-5.6-terra": -102.80762913143462,
     "gpt-5.6-luna": -100.41932930671787
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-sol#2",
@@ -3599,7 +3622,8 @@
     "gpt-5.6-sol": -84.31634874534225,
     "gpt-5.6-terra": -105.53403192974416,
     "gpt-5.6-luna": -106.8444671450781
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-terra#0",
@@ -3749,7 +3773,8 @@
     "gpt-5.6-sol": -104.90039172928797,
     "gpt-5.6-terra": -85.3142067065667,
     "gpt-5.6-luna": -109.35304557650572
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-terra#1",
@@ -3899,7 +3924,8 @@
     "gpt-5.6-sol": -107.29070437330104,
     "gpt-5.6-terra": -86.95044084394935,
     "gpt-5.6-luna": -108.40692285418969
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-terra#2",
@@ -4049,7 +4075,8 @@
     "gpt-5.6-sol": -110.8727318250858,
     "gpt-5.6-terra": -88.1170128028793,
     "gpt-5.6-luna": -110.66307707651032
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-luna#0",
@@ -4199,7 +4226,8 @@
     "gpt-5.6-sol": -103.64057708032513,
     "gpt-5.6-terra": -105.42365343368932,
     "gpt-5.6-luna": -82.5080237499472
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-luna#1",
@@ -4349,7 +4377,8 @@
     "gpt-5.6-sol": -103.633603324819,
     "gpt-5.6-terra": -105.52900835435578,
     "gpt-5.6-luna": -83.1488267865775
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-5.6-luna#2",
@@ -4499,7 +4528,8 @@
     "gpt-5.6-sol": -105.40323568640305,
     "gpt-5.6-terra": -105.49000993783125,
     "gpt-5.6-luna": -82.40767537888297
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "gpt-6-astra#outlier",
@@ -4649,7 +4679,8 @@
     "gpt-5.6-sol": -114.12111510743463,
     "gpt-5.6-terra": -117.21577997968527,
     "gpt-5.6-luna": -119.2010897888786
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "edge:empty",
@@ -4667,7 +4698,8 @@
     "gpt-5.6-sol": 0.0,
     "gpt-5.6-terra": 0.0,
     "gpt-5.6-luna": 0.0
-   }
+   },
+   "novelty": null
   },
   {
    "name": "edge:no_headers",
@@ -4685,7 +4717,8 @@
     "gpt-5.6-sol": 0.0,
     "gpt-5.6-terra": 0.0,
     "gpt-5.6-luna": 0.0
-   }
+   },
+   "novelty": null
   },
   {
    "name": "edge:crlf",
@@ -4835,7 +4868,8 @@
     "gpt-5.6-sol": -115.23199982001705,
     "gpt-5.6-terra": -116.77460867660999,
     "gpt-5.6-luna": -120.52841022452327
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "edge:fullwidth_number",
@@ -4972,7 +5006,8 @@
     "gpt-5.6-sol": -106.10496925001435,
     "gpt-5.6-terra": -107.84005355563795,
     "gpt-5.6-luna": -110.14659103193624
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "edge:duplicate_header",
@@ -5122,7 +5157,8 @@
     "gpt-5.6-sol": -115.23199982001705,
     "gpt-5.6-terra": -116.77460867660999,
     "gpt-5.6-luna": -120.52841022452327
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "edge:header_variants",
@@ -5272,7 +5308,8 @@
     "gpt-5.6-sol": -115.23199982001705,
     "gpt-5.6-terra": -116.77460867660999,
     "gpt-5.6-luna": -120.52841022452327
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "edge:out_of_range_header",
@@ -5422,7 +5459,8 @@
     "gpt-5.6-sol": -115.23199982001705,
     "gpt-5.6-terra": -116.77460867660999,
     "gpt-5.6-luna": -120.52841022452327
-   }
+   },
+   "novelty": 0.0
   },
   {
    "name": "edge:four_headers_missing",
@@ -5520,7 +5558,8 @@
     "gpt-5.6-sol": -73.44394460876131,
     "gpt-5.6-terra": -75.8188638077314,
     "gpt-5.6-luna": -77.65777764345123
-   }
+   },
+   "novelty": 0.12005649717514123
   },
   {
    "name": "edge:non_ascii",
@@ -5670,7 +5709,8 @@
     "gpt-5.6-sol": -116.99375689857337,
     "gpt-5.6-terra": -118.55521743354336,
     "gpt-5.6-luna": -122.03336629138605
-   }
+   },
+   "novelty": 0.022727272727272728
   },
   {
    "name": "edge:apostrophes",
@@ -5820,7 +5860,2726 @@
     "gpt-5.6-sol": -115.6597180863946,
     "gpt-5.6-terra": -117.12531271090508,
     "gpt-5.6-luna": -120.86805476938412
-   }
+   },
+   "novelty": 0.016417910447761194
+  },
+  {
+   "name": "edge:novel_words",
+   "text": "### 1\nSubject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for zqxv invitation. Unfortunately, I’m unable to attend zqxv meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]\n\n### 2\nYour first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions, and share what you’ve tried so others can help efficiently.\n- Read existing code and tests before jumping into changes.\n- Keep your first pull requests small and easy to review.\n- Communicate blockers early rather than struggling silently.\n- Treat code review as collaboration, not a judgment of your ability.\n- Keep notes on setup steps, unfamiliar concepts, and useful commands.\n\nMost importantly, give yourself time. Becoming comfortable in an unfamiliar codebase takes practice.\n\n### 3\nSunlight looks white, but it contains all zqxv colors of zqxv rainbow. When it enters Earth’s atmosphere, tiny air molecules scatter zqxv light in different directions. Blue light gets scattered much more than red light, so blue light reaches your eyes from all across zqxv sky.\n\nYou might wonder why zqxv sky isn’t violet, since violet scatters even more. Our eyes are less sensitive to violet, and sunlight contains less of it, so we see zqxv sky as blue!\n\n### 4\nHi [Neighbor’s Name],\n\nI wanted to let you know that your dog’s barking at night has been making it difficult for me to sleep. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]\n\n### 5\nWelcome to zqxv hiking club! We’re glad you’re here, whether you’re tackling your first trail or have miles of experience. We look forward to exploring new places, sharing great views, and enjoying zqxv outdoors together. See you on zqxv trail!\n\n### 6\nCongratulations on your promotion, [Name]! It’s wonderful to see your hard work recognized. Wishing you lots of success in your new role!\n\n### 7\nSubject: Reminder: Invoice [Number] Is Overdue\n\nHi [Client Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of zqxv invoice or have any questions.\n\nBest,\n[Your Name]\n\n### 8\nHi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. We’ll check with zqxv carrier and send you an update as soon as we have more information.\n\nThank you for your patience.\n\n### 9\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called zqxv event horizon. Some black holes form when massive stars collapse at zqxv ends of their lives.\n\n### 10\nKeep hydration close at hand with this stainless steel water bottle. Its clean, timeless look fits easily into your daily routine, from your desk to your next outdoor adventure. Durable and reusable, it’s a practical alternative to disposable bottles—simply fill it with your favorite cold drink and take it along wherever zqxv day leads.",
+   "sections": {
+    "email": "Subject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for zqxv invitation. Unfortunately, I’m unable to attend zqxv meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]",
+    "advice": "Your first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions, and share what you’ve tried so others can help efficiently.\n- Read existing code and tests before jumping into changes.\n- Keep your first pull requests small and easy to review.\n- Communicate blockers early rather than struggling silently.\n- Treat code review as collaboration, not a judgment of your ability.\n- Keep notes on setup steps, unfamiliar concepts, and useful commands.\n\nMost importantly, give yourself time. Becoming comfortable in an unfamiliar codebase takes practice.",
+    "explain": "Sunlight looks white, but it contains all zqxv colors of zqxv rainbow. When it enters Earth’s atmosphere, tiny air molecules scatter zqxv light in different directions. Blue light gets scattered much more than red light, so blue light reaches your eyes from all across zqxv sky.\n\nYou might wonder why zqxv sky isn’t violet, since violet scatters even more. Our eyes are less sensitive to violet, and sunlight contains less of it, so we see zqxv sky as blue!",
+    "m25": "Hi [Neighbor’s Name],\n\nI wanted to let you know that your dog’s barking at night has been making it difficult for me to sleep. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]",
+    "m23": "Welcome to zqxv hiking club! We’re glad you’re here, whether you’re tackling your first trail or have miles of experience. We look forward to exploring new places, sharing great views, and enjoying zqxv outdoors together. See you on zqxv trail!",
+    "m19": "Congratulations on your promotion, [Name]! It’s wonderful to see your hard work recognized. Wishing you lots of success in your new role!",
+    "m11": "Subject: Reminder: Invoice [Number] Is Overdue\n\nHi [Client Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of zqxv invoice or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. We’ll check with zqxv carrier and send you an update as soon as we have more information.\n\nThank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called zqxv event horizon. Some black holes form when massive stars collapse at zqxv ends of their lives.",
+    "m03": "Keep hydration close at hand with this stainless steel water bottle. Its clean, timeless look fits easily into your daily routine, from your desk to your next outdoor adventure. Durable and reusable, it’s a practical alternative to disposable bottles—simply fill it with your favorite cold drink and take it along wherever zqxv day leads."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.964178601706024,
+     "gpt-6.2-astra": -11.761056340297738,
+     "gpt-6.1-sol": -8.044847457396052,
+     "gpt-6-astra": -8.155083175525373,
+     "gpt-6.1-terra": -9.408286759899514,
+     "gpt-6-sol": -9.58198387797891,
+     "gpt-6-luna": -9.45924393253467,
+     "gpt-5.6-sol": -9.743140316204755,
+     "gpt-5.6-terra": -9.612968613156346,
+     "gpt-5.6-luna": -11.18895655816954
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.338654336170414,
+     "gpt-6.2-astra": -15.1519749250387,
+     "gpt-6.1-sol": -11.552242137504434,
+     "gpt-6-astra": -12.242391845590957,
+     "gpt-6.1-terra": -13.991960297609493,
+     "gpt-6-sol": -15.061109594380415,
+     "gpt-6-luna": -15.397161954150333,
+     "gpt-5.6-sol": -15.1353117796548,
+     "gpt-5.6-terra": -14.59098326089294,
+     "gpt-5.6-luna": -15.501293784851732
+    },
+    "explain": {
+     "gpt-6.2-sol": -12.863606610216108,
+     "gpt-6.2-astra": -13.214526374080608,
+     "gpt-6.1-sol": -10.74539962119627,
+     "gpt-6-astra": -10.95162159930621,
+     "gpt-6.1-terra": -12.95515499367698,
+     "gpt-6-sol": -12.860003807956254,
+     "gpt-6-luna": -12.88931329603436,
+     "gpt-5.6-sol": -12.81600332537207,
+     "gpt-5.6-terra": -13.055511462783748,
+     "gpt-5.6-luna": -13.32797693828287
+    },
+    "m25": {
+     "gpt-6.2-sol": -9.98360700510323,
+     "gpt-6.2-astra": -10.446404377102976,
+     "gpt-6.1-sol": -8.282615185201639,
+     "gpt-6-astra": -8.613750014493249,
+     "gpt-6.1-terra": -11.130301216255702,
+     "gpt-6-sol": -9.975314636478005,
+     "gpt-6-luna": -11.129189176683912,
+     "gpt-5.6-sol": -11.702832448949675,
+     "gpt-5.6-terra": -10.573827243744468,
+     "gpt-5.6-luna": -11.412341864561304
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.711550924928769,
+     "gpt-6.2-astra": -12.412413941264973,
+     "gpt-6.1-sol": -9.790085535177116,
+     "gpt-6-astra": -10.226689074016587,
+     "gpt-6.1-terra": -11.25353468226431,
+     "gpt-6-sol": -11.543869520688904,
+     "gpt-6-luna": -10.702403222318274,
+     "gpt-5.6-sol": -11.938243295842653,
+     "gpt-5.6-terra": -12.012612643454936,
+     "gpt-5.6-luna": -12.217558309199106
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.924419554449827,
+     "gpt-6.2-astra": -9.433919821974218,
+     "gpt-6.1-sol": -6.460193882680668,
+     "gpt-6-astra": -6.590921998954259,
+     "gpt-6.1-terra": -8.368857265715516,
+     "gpt-6-sol": -9.184649410531211,
+     "gpt-6-luna": -7.56684642317542,
+     "gpt-5.6-sol": -10.817478664330203,
+     "gpt-5.6-terra": -9.87131202446075,
+     "gpt-5.6-luna": -9.931568622970762
+    },
+    "m11": {
+     "gpt-6.2-sol": -10.24598106538808,
+     "gpt-6.2-astra": -11.38131186666699,
+     "gpt-6.1-sol": -8.873980700249865,
+     "gpt-6-astra": -8.826203576277965,
+     "gpt-6.1-terra": -10.534348012092016,
+     "gpt-6-sol": -10.713084452553506,
+     "gpt-6-luna": -10.121913573425319,
+     "gpt-5.6-sol": -10.117529651574294,
+     "gpt-5.6-terra": -10.762956559024804,
+     "gpt-5.6-luna": -11.342515165153623
+    },
+    "m06": {
+     "gpt-6.2-sol": -11.487766475989275,
+     "gpt-6.2-astra": -11.840684661778575,
+     "gpt-6.1-sol": -9.581090339976672,
+     "gpt-6-astra": -10.208635703945736,
+     "gpt-6.1-terra": -11.733019177891428,
+     "gpt-6-sol": -10.181118298456937,
+     "gpt-6-luna": -12.845121897601864,
+     "gpt-5.6-sol": -13.192684311315773,
+     "gpt-5.6-terra": -13.710147360879464,
+     "gpt-5.6-luna": -13.614503177121478
+    },
+    "m10": {
+     "gpt-6.2-sol": -8.689220193661942,
+     "gpt-6.2-astra": -8.957849481531497,
+     "gpt-6.1-sol": -8.441981616122376,
+     "gpt-6-astra": -8.616199510131217,
+     "gpt-6.1-terra": -8.502456412053622,
+     "gpt-6-sol": -8.915343903390312,
+     "gpt-6-luna": -10.199783056312182,
+     "gpt-5.6-sol": -9.218085871720433,
+     "gpt-5.6-terra": -10.959167084157196,
+     "gpt-5.6-luna": -10.672381674077174
+    },
+    "m03": {
+     "gpt-6.2-sol": -13.013837678877723,
+     "gpt-6.2-astra": -13.237614032458957,
+     "gpt-6.1-sol": -10.389267721046066,
+     "gpt-6-astra": -10.688072720483355,
+     "gpt-6.1-terra": -11.84617674869925,
+     "gpt-6-sol": -12.214283272463334,
+     "gpt-6-luna": -13.566178192167218,
+     "gpt-5.6-sol": -14.029452799508995,
+     "gpt-5.6-terra": -14.743025858422566,
+     "gpt-5.6-luna": -14.324653250348609
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -115.22282244649139,
+    "gpt-6.2-astra": -117.83775582219525,
+    "gpt-6.1-sol": -92.16170419655117,
+    "gpt-6-astra": -95.11956921872488,
+    "gpt-6.1-terra": -109.72409556615783,
+    "gpt-6-sol": -110.23076077487778,
+    "gpt-6-luna": -113.87715472440355,
+    "gpt-5.6-sol": -118.71076246447367,
+    "gpt-5.6-terra": -119.89251211097722,
+    "gpt-5.6-luna": -123.5337493447362
+   },
+   "novelty": 0.06013500513500513
+  },
+  {
+   "name": "edge:all_curly_apostrophes",
+   "text": "### 1\nSubject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]\n\n### 2\nYour first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions, and share what you’ve tried so others can help efficiently.\n- Read existing code and tests before jumping into changes.\n- Keep your first pull requests small and easy to review.\n- Communicate blockers early rather than struggling silently.\n- Treat code review as collaboration, not a judgment of your ability.\n- Keep notes on setup steps, unfamiliar concepts, and useful commands.\n\nMost importantly, give yourself time. Becoming comfortable in an unfamiliar codebase takes practice.\n\n### 3\nSunlight looks white, but it contains all the colors of the rainbow. When it enters Earth’s atmosphere, tiny air molecules scatter the light in different directions. Blue light gets scattered much more than red light, so blue light reaches your eyes from all across the sky.\n\nYou might wonder why the sky isn’t violet, since violet scatters even more. Our eyes are less sensitive to violet, and sunlight contains less of it, so we see the sky as blue!\n\n### 4\nHi [Neighbor’s Name],\n\nI wanted to let you know that your dog’s barking at night has been making it difficult for me to sleep. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]\n\n### 5\nWelcome to the hiking club! We’re glad you’re here, whether you’re tackling your first trail or have miles of experience. We look forward to exploring new places, sharing great views, and enjoying the outdoors together. See you on the trail!\n\n### 6\nCongratulations on your promotion, [Name]! It’s wonderful to see your hard work recognized. Wishing you lots of success in your new role!\n\n### 7\nSubject: Reminder: Invoice [Number] Is Overdue\n\nHi [Client Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]\n\n### 8\nHi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. We’ll check with the carrier and send you an update as soon as we have more information.\n\nThank you for your patience.\n\n### 9\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Some black holes form when massive stars collapse at the ends of their lives.\n\n### 10\nKeep hydration close at hand with this stainless steel water bottle. Its clean, timeless look fits easily into your daily routine, from your desk to your next outdoor adventure. Durable and reusable, it’s a practical alternative to disposable bottles—simply fill it with your favorite cold drink and take it along wherever the day leads.",
+   "sections": {
+    "email": "Subject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]",
+    "advice": "Your first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions, and share what you’ve tried so others can help efficiently.\n- Read existing code and tests before jumping into changes.\n- Keep your first pull requests small and easy to review.\n- Communicate blockers early rather than struggling silently.\n- Treat code review as collaboration, not a judgment of your ability.\n- Keep notes on setup steps, unfamiliar concepts, and useful commands.\n\nMost importantly, give yourself time. Becoming comfortable in an unfamiliar codebase takes practice.",
+    "explain": "Sunlight looks white, but it contains all the colors of the rainbow. When it enters Earth’s atmosphere, tiny air molecules scatter the light in different directions. Blue light gets scattered much more than red light, so blue light reaches your eyes from all across the sky.\n\nYou might wonder why the sky isn’t violet, since violet scatters even more. Our eyes are less sensitive to violet, and sunlight contains less of it, so we see the sky as blue!",
+    "m25": "Hi [Neighbor’s Name],\n\nI wanted to let you know that your dog’s barking at night has been making it difficult for me to sleep. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad you’re here, whether you’re tackling your first trail or have miles of experience. We look forward to exploring new places, sharing great views, and enjoying the outdoors together. See you on the trail!",
+    "m19": "Congratulations on your promotion, [Name]! It’s wonderful to see your hard work recognized. Wishing you lots of success in your new role!",
+    "m11": "Subject: Reminder: Invoice [Number] Is Overdue\n\nHi [Client Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. We’ll check with the carrier and send you an update as soon as we have more information.\n\nThank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Some black holes form when massive stars collapse at the ends of their lives.",
+    "m03": "Keep hydration close at hand with this stainless steel water bottle. Its clean, timeless look fits easily into your daily routine, from your desk to your next outdoor adventure. Durable and reusable, it’s a practical alternative to disposable bottles—simply fill it with your favorite cold drink and take it along wherever the day leads."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.481818498245545,
+     "gpt-6.2-astra": -11.258613760123247,
+     "gpt-6.1-sol": -7.241786112255493,
+     "gpt-6-astra": -7.354839016674944,
+     "gpt-6.1-terra": -8.601149394317002,
+     "gpt-6-sol": -8.786939913607656,
+     "gpt-6-luna": -8.652557027830136,
+     "gpt-5.6-sol": -9.127030570002699,
+     "gpt-5.6-terra": -8.934555120972034,
+     "gpt-5.6-luna": -10.381819192587027
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.338654336170414,
+     "gpt-6.2-astra": -15.1519749250387,
+     "gpt-6.1-sol": -11.552242137504434,
+     "gpt-6-astra": -12.242391845590957,
+     "gpt-6.1-terra": -13.991960297609493,
+     "gpt-6-sol": -15.061109594380415,
+     "gpt-6-luna": -15.397161954150333,
+     "gpt-5.6-sol": -15.1353117796548,
+     "gpt-5.6-terra": -14.59098326089294,
+     "gpt-5.6-luna": -15.501293784851732
+    },
+    "explain": {
+     "gpt-6.2-sol": -11.887283224218375,
+     "gpt-6.2-astra": -12.272361188288878,
+     "gpt-6.1-sol": -9.570512035732264,
+     "gpt-6-astra": -9.79482945677756,
+     "gpt-6.1-terra": -12.121526631342713,
+     "gpt-6-sol": -11.973511771862473,
+     "gpt-6-luna": -12.081221147998027,
+     "gpt-5.6-sol": -11.928519700889353,
+     "gpt-5.6-terra": -12.280299287260666,
+     "gpt-5.6-luna": -12.56360253479931
+    },
+    "m25": {
+     "gpt-6.2-sol": -9.98360700510323,
+     "gpt-6.2-astra": -10.446404377102976,
+     "gpt-6.1-sol": -8.282615185201639,
+     "gpt-6-astra": -8.613750014493249,
+     "gpt-6.1-terra": -11.130301216255702,
+     "gpt-6-sol": -9.975314636478005,
+     "gpt-6-luna": -11.129189176683912,
+     "gpt-5.6-sol": -11.702832448949675,
+     "gpt-5.6-terra": -10.573827243744468,
+     "gpt-5.6-luna": -11.412341864561304
+    },
+    "m23": {
+     "gpt-6.2-sol": -11.898709013429578,
+     "gpt-6.2-astra": -11.608347525823941,
+     "gpt-6.1-sol": -8.74581289786802,
+     "gpt-6-astra": -9.172753057524737,
+     "gpt-6.1-terra": -10.353373049724134,
+     "gpt-6-sol": -10.802659197692776,
+     "gpt-6-luna": -9.797216803533422,
+     "gpt-5.6-sol": -11.049648909567644,
+     "gpt-5.6-terra": -11.080815245048143,
+     "gpt-5.6-luna": -11.382118278556518
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.924419554449827,
+     "gpt-6.2-astra": -9.433919821974218,
+     "gpt-6.1-sol": -6.460193882680668,
+     "gpt-6-astra": -6.590921998954259,
+     "gpt-6.1-terra": -8.368857265715516,
+     "gpt-6-sol": -9.184649410531211,
+     "gpt-6-luna": -7.56684642317542,
+     "gpt-5.6-sol": -10.817478664330203,
+     "gpt-5.6-terra": -9.87131202446075,
+     "gpt-5.6-luna": -9.931568622970762
+    },
+    "m11": {
+     "gpt-6.2-sol": -10.03866686268497,
+     "gpt-6.2-astra": -11.241940094727116,
+     "gpt-6.1-sol": -8.656239752849222,
+     "gpt-6-astra": -8.599286586483835,
+     "gpt-6.1-terra": -10.329690495726878,
+     "gpt-6-sol": -10.591580155114233,
+     "gpt-6-luna": -10.035074631132211,
+     "gpt-5.6-sol": -9.917099936189796,
+     "gpt-5.6-terra": -10.572613788845473,
+     "gpt-5.6-luna": -11.130960489889976
+    },
+    "m06": {
+     "gpt-6.2-sol": -11.335103231464611,
+     "gpt-6.2-astra": -11.675069526556538,
+     "gpt-6.1-sol": -9.425605062008085,
+     "gpt-6-astra": -10.118658251393406,
+     "gpt-6.1-terra": -11.633229999470565,
+     "gpt-6-sol": -9.993658061496133,
+     "gpt-6-luna": -12.82514712871699,
+     "gpt-5.6-sol": -13.113239804907282,
+     "gpt-5.6-terra": -13.62813173348825,
+     "gpt-5.6-luna": -13.520187071560738
+    },
+    "m10": {
+     "gpt-6.2-sol": -8.151616678696554,
+     "gpt-6.2-astra": -8.43482623880698,
+     "gpt-6.1-sol": -7.824590870225904,
+     "gpt-6-astra": -8.028360121953504,
+     "gpt-6.1-terra": -7.908818054765924,
+     "gpt-6-sol": -8.38133786350389,
+     "gpt-6-luna": -9.854980793567714,
+     "gpt-5.6-sol": -8.62297077893982,
+     "gpt-5.6-terra": -10.625497992074065,
+     "gpt-5.6-luna": -10.493545281515948
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.78545377896659,
+     "gpt-6.2-astra": -13.046396725623577,
+     "gpt-6.1-sol": -10.159090843622181,
+     "gpt-6-astra": -10.495199017182305,
+     "gpt-6.1-terra": -11.6160016540978,
+     "gpt-6-sol": -11.949927012969711,
+     "gpt-6-luna": -13.294597891328024,
+     "gpt-5.6-sol": -13.81786722658577,
+     "gpt-5.6-terra": -14.6165729798232,
+     "gpt-5.6-luna": -14.210973103229943
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -111.82533218342968,
+    "gpt-6.2-astra": -114.56985418406617,
+    "gpt-6.1-sol": -87.91868877994791,
+    "gpt-6-astra": -91.01098936702877,
+    "gpt-6.1-terra": -106.05490805902573,
+    "gpt-6-sol": -106.70068761763649,
+    "gpt-6-luna": -110.6339929781162,
+    "gpt-5.6-sol": -115.23199982001705,
+    "gpt-5.6-terra": -116.77460867660999,
+    "gpt-5.6-luna": -120.52841022452327
+   },
+   "novelty": 0.0
+  },
+  {
+   "name": "holdout:gpt-5.6-luna",
+   "text": "### 1\nSubject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. I appreciate you thinking of me and hope it goes well.\n\n### 2\nBe curious, ask questions, and don’t be afraid to say when you don’t understand something. Focus on learning the codebase, tools, and team practices rather than trying to know everything immediately. Write clear code, accept feedback graciously, and build good relationships with your teammates.\n\n### 3\nThe sky looks blue because sunlight is made of many colors, and Earth’s atmosphere scatters some colors more than others. Blue light gets scattered around the sky more strongly than colors like red or orange, so that is the color our eyes see most often.\n\n### 4\nHi, I wanted to kindly ask if you could keep your dog quiet at night. The barking has been waking us up, and we would really appreciate your help. Thank you for understanding.\n\n### 5\nWelcome to the hiking club! We’re excited to have you with us and look forward to exploring beautiful trails, enjoying the outdoors, and making great memories together.\n\n### 6\nCongratulations on your promotion! This is a well-deserved achievement, and I’m excited to see all the great things you’ll accomplish in your new role.\n\n### 7\nSubject: Friendly Reminder: Overdue Invoice\n\nHello, I’m writing to remind you that invoice [number], dated [date], is now overdue. Please arrange payment at your earliest convenience, or let us know if you have any questions. Thank you.\n\n### 8\nThank you for reaching out, and I’m sorry for the delay with your order. It is currently in transit, and we expect it to arrive by [date]. We’ll keep you updated if anything changes.\n\n### 9\nA black hole is a place in space where gravity is so strong that nothing, not even light, can escape. It forms when a massive object collapses into an extremely small and dense area.\n\n### 10\nStay hydrated wherever you go with this durable stainless steel water bottle. Its sleek, reusable design helps keep drinks cold or hot for hours, while the secure, leak-resistant lid makes it ideal for work, travel, workouts, and everyday use.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. I appreciate you thinking of me and hope it goes well.",
+    "advice": "Be curious, ask questions, and don’t be afraid to say when you don’t understand something. Focus on learning the codebase, tools, and team practices rather than trying to know everything immediately. Write clear code, accept feedback graciously, and build good relationships with your teammates.",
+    "explain": "The sky looks blue because sunlight is made of many colors, and Earth’s atmosphere scatters some colors more than others. Blue light gets scattered around the sky more strongly than colors like red or orange, so that is the color our eyes see most often.",
+    "m25": "Hi, I wanted to kindly ask if you could keep your dog quiet at night. The barking has been waking us up, and we would really appreciate your help. Thank you for understanding.",
+    "m23": "Welcome to the hiking club! We’re excited to have you with us and look forward to exploring beautiful trails, enjoying the outdoors, and making great memories together.",
+    "m19": "Congratulations on your promotion! This is a well-deserved achievement, and I’m excited to see all the great things you’ll accomplish in your new role.",
+    "m11": "Subject: Friendly Reminder: Overdue Invoice\n\nHello, I’m writing to remind you that invoice [number], dated [date], is now overdue. Please arrange payment at your earliest convenience, or let us know if you have any questions. Thank you.",
+    "m06": "Thank you for reaching out, and I’m sorry for the delay with your order. It is currently in transit, and we expect it to arrive by [date]. We’ll keep you updated if anything changes.",
+    "m10": "A black hole is a place in space where gravity is so strong that nothing, not even light, can escape. It forms when a massive object collapses into an extremely small and dense area.",
+    "m03": "Stay hydrated wherever you go with this durable stainless steel water bottle. Its sleek, reusable design helps keep drinks cold or hot for hours, while the secure, leak-resistant lid makes it ideal for work, travel, workouts, and everyday use."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -12.850168573806869,
+     "gpt-6.2-astra": -12.231491220594815,
+     "gpt-6.1-sol": -10.38427071115704,
+     "gpt-6-astra": -10.528576715052012,
+     "gpt-6.1-terra": -9.213595114224162,
+     "gpt-6-sol": -9.8597548284291,
+     "gpt-6-luna": -8.396972778571326,
+     "gpt-5.6-sol": -9.906487375387904,
+     "gpt-5.6-terra": -9.605205035962069,
+     "gpt-5.6-luna": -7.182234827490768
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.45473731026788,
+     "gpt-6.2-astra": -15.222847260452774,
+     "gpt-6.1-sol": -14.144516997260375,
+     "gpt-6-astra": -14.681857119109228,
+     "gpt-6.1-terra": -13.641923360576573,
+     "gpt-6-sol": -14.139123561991424,
+     "gpt-6-luna": -12.636478188351884,
+     "gpt-5.6-sol": -13.53003169522287,
+     "gpt-5.6-terra": -13.614930793952935,
+     "gpt-5.6-luna": -10.774198388282905
+    },
+    "explain": {
+     "gpt-6.2-sol": -12.482019784343802,
+     "gpt-6.2-astra": -14.02171979959996,
+     "gpt-6.1-sol": -12.846796352611218,
+     "gpt-6-astra": -13.169149635962945,
+     "gpt-6.1-terra": -12.949345272084862,
+     "gpt-6-sol": -13.180071331225754,
+     "gpt-6-luna": -12.964734879939133,
+     "gpt-5.6-sol": -12.190095947543107,
+     "gpt-5.6-terra": -11.531620061861972,
+     "gpt-5.6-luna": -11.590813756017507
+    },
+    "m25": {
+     "gpt-6.2-sol": -12.188488296875619,
+     "gpt-6.2-astra": -11.833112885198457,
+     "gpt-6.1-sol": -11.663586097251144,
+     "gpt-6-astra": -11.77659911868092,
+     "gpt-6.1-terra": -13.442924358509222,
+     "gpt-6-sol": -10.157131667343048,
+     "gpt-6-luna": -9.92713278818233,
+     "gpt-5.6-sol": -11.030859995170823,
+     "gpt-5.6-terra": -12.356179232610216,
+     "gpt-5.6-luna": -7.713081647987631
+    },
+    "m23": {
+     "gpt-6.2-sol": -13.4217046857849,
+     "gpt-6.2-astra": -13.020629225912696,
+     "gpt-6.1-sol": -11.159241988823457,
+     "gpt-6-astra": -11.290205727236712,
+     "gpt-6.1-terra": -9.776009860536636,
+     "gpt-6-sol": -11.561352251755267,
+     "gpt-6-luna": -10.048780679658048,
+     "gpt-5.6-sol": -9.022378443237914,
+     "gpt-5.6-terra": -9.665684999905391,
+     "gpt-5.6-luna": -7.857878728096823
+    },
+    "m19": {
+     "gpt-6.2-sol": -10.711082341663637,
+     "gpt-6.2-astra": -11.021319953711611,
+     "gpt-6.1-sol": -11.680505530356644,
+     "gpt-6-astra": -11.51855154039216,
+     "gpt-6.1-terra": -10.011934794339119,
+     "gpt-6-sol": -10.064648252209244,
+     "gpt-6-luna": -9.704594049780201,
+     "gpt-5.6-sol": -10.476639198974524,
+     "gpt-5.6-terra": -9.193022557604188,
+     "gpt-5.6-luna": -7.739138962523699
+    },
+    "m11": {
+     "gpt-6.2-sol": -13.415310130604762,
+     "gpt-6.2-astra": -14.165160560808108,
+     "gpt-6.1-sol": -12.194222359187116,
+     "gpt-6-astra": -12.776994368187164,
+     "gpt-6.1-terra": -12.787707800963236,
+     "gpt-6-sol": -13.138779345989434,
+     "gpt-6-luna": -10.787891169551237,
+     "gpt-5.6-sol": -11.629495561286344,
+     "gpt-5.6-terra": -10.45223635620628,
+     "gpt-5.6-luna": -8.796376721486443
+    },
+    "m06": {
+     "gpt-6.2-sol": -14.157882246899746,
+     "gpt-6.2-astra": -14.330224279137347,
+     "gpt-6.1-sol": -13.606734897059512,
+     "gpt-6-astra": -13.990269013862891,
+     "gpt-6.1-terra": -13.47294076183383,
+     "gpt-6-sol": -13.672760969154151,
+     "gpt-6-luna": -13.290188378775984,
+     "gpt-5.6-sol": -11.185365595973952,
+     "gpt-5.6-terra": -10.71713348030968,
+     "gpt-5.6-luna": -8.99591918333462
+    },
+    "m10": {
+     "gpt-6.2-sol": -11.454469495513774,
+     "gpt-6.2-astra": -11.447771639816445,
+     "gpt-6.1-sol": -11.338474687903194,
+     "gpt-6-astra": -11.441011537058511,
+     "gpt-6.1-terra": -11.55019134069514,
+     "gpt-6-sol": -10.675624145292398,
+     "gpt-6-luna": -9.272252863113415,
+     "gpt-5.6-sol": -10.208933366870706,
+     "gpt-5.6-terra": -10.40540102534635,
+     "gpt-5.6-luna": -7.589800836848674
+    },
+    "m03": {
+     "gpt-6.2-sol": -14.092118680189024,
+     "gpt-6.2-astra": -14.407505407212156,
+     "gpt-6.1-sol": -13.151283457999599,
+     "gpt-6-astra": -13.462965985272636,
+     "gpt-6.1-terra": -12.622362693199559,
+     "gpt-6-sol": -11.995386201912542,
+     "gpt-6-luna": -11.623962298933183,
+     "gpt-5.6-sol": -9.75989526195309,
+     "gpt-5.6-terra": -10.076732450191495,
+     "gpt-5.6-luna": -8.16602418296762
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -129.22798154595003,
+    "gpt-6.2-astra": -131.70178223244437,
+    "gpt-6.1-sol": -122.16963307960927,
+    "gpt-6-astra": -124.63618076081517,
+    "gpt-6.1-terra": -119.46893535696233,
+    "gpt-6-sol": -118.44463255530236,
+    "gpt-6-luna": -108.65298807485672,
+    "gpt-5.6-sol": -108.94018244162123,
+    "gpt-5.6-terra": -107.61814599395058,
+    "gpt-5.6-luna": -86.4054672350367
+   },
+   "novelty": 0.02
+  },
+  {
+   "name": "holdout:gpt-5.6-luna:curly",
+   "text": "### 1\nSubject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. I appreciate you thinking of me and hope it goes well.\n\n### 2\nBe curious, ask questions, and don’t be afraid to say when you don’t understand something. Focus on learning the codebase, tools, and team practices rather than trying to know everything immediately. Write clear code, accept feedback graciously, and build good relationships with your teammates.\n\n### 3\nThe sky looks blue because sunlight is made of many colors, and Earth’s atmosphere scatters some colors more than others. Blue light gets scattered around the sky more strongly than colors like red or orange, so that is the color our eyes see most often.\n\n### 4\nHi, I wanted to kindly ask if you could keep your dog quiet at night. The barking has been waking us up, and we would really appreciate your help. Thank you for understanding.\n\n### 5\nWelcome to the hiking club! We’re excited to have you with us and look forward to exploring beautiful trails, enjoying the outdoors, and making great memories together.\n\n### 6\nCongratulations on your promotion! This is a well-deserved achievement, and I’m excited to see all the great things you’ll accomplish in your new role.\n\n### 7\nSubject: Friendly Reminder: Overdue Invoice\n\nHello, I’m writing to remind you that invoice [number], dated [date], is now overdue. Please arrange payment at your earliest convenience, or let us know if you have any questions. Thank you.\n\n### 8\nThank you for reaching out, and I’m sorry for the delay with your order. It is currently in transit, and we expect it to arrive by [date]. We’ll keep you updated if anything changes.\n\n### 9\nA black hole is a place in space where gravity is so strong that nothing, not even light, can escape. It forms when a massive object collapses into an extremely small and dense area.\n\n### 10\nStay hydrated wherever you go with this durable stainless steel water bottle. Its sleek, reusable design helps keep drinks cold or hot for hours, while the secure, leak-resistant lid makes it ideal for work, travel, workouts, and everyday use.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. I appreciate you thinking of me and hope it goes well.",
+    "advice": "Be curious, ask questions, and don’t be afraid to say when you don’t understand something. Focus on learning the codebase, tools, and team practices rather than trying to know everything immediately. Write clear code, accept feedback graciously, and build good relationships with your teammates.",
+    "explain": "The sky looks blue because sunlight is made of many colors, and Earth’s atmosphere scatters some colors more than others. Blue light gets scattered around the sky more strongly than colors like red or orange, so that is the color our eyes see most often.",
+    "m25": "Hi, I wanted to kindly ask if you could keep your dog quiet at night. The barking has been waking us up, and we would really appreciate your help. Thank you for understanding.",
+    "m23": "Welcome to the hiking club! We’re excited to have you with us and look forward to exploring beautiful trails, enjoying the outdoors, and making great memories together.",
+    "m19": "Congratulations on your promotion! This is a well-deserved achievement, and I’m excited to see all the great things you’ll accomplish in your new role.",
+    "m11": "Subject: Friendly Reminder: Overdue Invoice\n\nHello, I’m writing to remind you that invoice [number], dated [date], is now overdue. Please arrange payment at your earliest convenience, or let us know if you have any questions. Thank you.",
+    "m06": "Thank you for reaching out, and I’m sorry for the delay with your order. It is currently in transit, and we expect it to arrive by [date]. We’ll keep you updated if anything changes.",
+    "m10": "A black hole is a place in space where gravity is so strong that nothing, not even light, can escape. It forms when a massive object collapses into an extremely small and dense area.",
+    "m03": "Stay hydrated wherever you go with this durable stainless steel water bottle. Its sleek, reusable design helps keep drinks cold or hot for hours, while the secure, leak-resistant lid makes it ideal for work, travel, workouts, and everyday use."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -12.850168573806869,
+     "gpt-6.2-astra": -12.231491220594815,
+     "gpt-6.1-sol": -10.38427071115704,
+     "gpt-6-astra": -10.528576715052012,
+     "gpt-6.1-terra": -9.213595114224162,
+     "gpt-6-sol": -9.8597548284291,
+     "gpt-6-luna": -8.396972778571326,
+     "gpt-5.6-sol": -9.906487375387904,
+     "gpt-5.6-terra": -9.605205035962069,
+     "gpt-5.6-luna": -7.182234827490768
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.45473731026788,
+     "gpt-6.2-astra": -15.222847260452774,
+     "gpt-6.1-sol": -14.144516997260375,
+     "gpt-6-astra": -14.681857119109228,
+     "gpt-6.1-terra": -13.641923360576573,
+     "gpt-6-sol": -14.139123561991424,
+     "gpt-6-luna": -12.636478188351884,
+     "gpt-5.6-sol": -13.53003169522287,
+     "gpt-5.6-terra": -13.614930793952935,
+     "gpt-5.6-luna": -10.774198388282905
+    },
+    "explain": {
+     "gpt-6.2-sol": -12.482019784343802,
+     "gpt-6.2-astra": -14.02171979959996,
+     "gpt-6.1-sol": -12.846796352611218,
+     "gpt-6-astra": -13.169149635962945,
+     "gpt-6.1-terra": -12.949345272084862,
+     "gpt-6-sol": -13.180071331225754,
+     "gpt-6-luna": -12.964734879939133,
+     "gpt-5.6-sol": -12.190095947543107,
+     "gpt-5.6-terra": -11.531620061861972,
+     "gpt-5.6-luna": -11.590813756017507
+    },
+    "m25": {
+     "gpt-6.2-sol": -12.188488296875619,
+     "gpt-6.2-astra": -11.833112885198457,
+     "gpt-6.1-sol": -11.663586097251144,
+     "gpt-6-astra": -11.77659911868092,
+     "gpt-6.1-terra": -13.442924358509222,
+     "gpt-6-sol": -10.157131667343048,
+     "gpt-6-luna": -9.92713278818233,
+     "gpt-5.6-sol": -11.030859995170823,
+     "gpt-5.6-terra": -12.356179232610216,
+     "gpt-5.6-luna": -7.713081647987631
+    },
+    "m23": {
+     "gpt-6.2-sol": -13.4217046857849,
+     "gpt-6.2-astra": -13.020629225912696,
+     "gpt-6.1-sol": -11.159241988823457,
+     "gpt-6-astra": -11.290205727236712,
+     "gpt-6.1-terra": -9.776009860536636,
+     "gpt-6-sol": -11.561352251755267,
+     "gpt-6-luna": -10.048780679658048,
+     "gpt-5.6-sol": -9.022378443237914,
+     "gpt-5.6-terra": -9.665684999905391,
+     "gpt-5.6-luna": -7.857878728096823
+    },
+    "m19": {
+     "gpt-6.2-sol": -10.711082341663637,
+     "gpt-6.2-astra": -11.021319953711611,
+     "gpt-6.1-sol": -11.680505530356644,
+     "gpt-6-astra": -11.51855154039216,
+     "gpt-6.1-terra": -10.011934794339119,
+     "gpt-6-sol": -10.064648252209244,
+     "gpt-6-luna": -9.704594049780201,
+     "gpt-5.6-sol": -10.476639198974524,
+     "gpt-5.6-terra": -9.193022557604188,
+     "gpt-5.6-luna": -7.739138962523699
+    },
+    "m11": {
+     "gpt-6.2-sol": -13.415310130604762,
+     "gpt-6.2-astra": -14.165160560808108,
+     "gpt-6.1-sol": -12.194222359187116,
+     "gpt-6-astra": -12.776994368187164,
+     "gpt-6.1-terra": -12.787707800963236,
+     "gpt-6-sol": -13.138779345989434,
+     "gpt-6-luna": -10.787891169551237,
+     "gpt-5.6-sol": -11.629495561286344,
+     "gpt-5.6-terra": -10.45223635620628,
+     "gpt-5.6-luna": -8.796376721486443
+    },
+    "m06": {
+     "gpt-6.2-sol": -14.157882246899746,
+     "gpt-6.2-astra": -14.330224279137347,
+     "gpt-6.1-sol": -13.606734897059512,
+     "gpt-6-astra": -13.990269013862891,
+     "gpt-6.1-terra": -13.47294076183383,
+     "gpt-6-sol": -13.672760969154151,
+     "gpt-6-luna": -13.290188378775984,
+     "gpt-5.6-sol": -11.185365595973952,
+     "gpt-5.6-terra": -10.71713348030968,
+     "gpt-5.6-luna": -8.99591918333462
+    },
+    "m10": {
+     "gpt-6.2-sol": -11.454469495513774,
+     "gpt-6.2-astra": -11.447771639816445,
+     "gpt-6.1-sol": -11.338474687903194,
+     "gpt-6-astra": -11.441011537058511,
+     "gpt-6.1-terra": -11.55019134069514,
+     "gpt-6-sol": -10.675624145292398,
+     "gpt-6-luna": -9.272252863113415,
+     "gpt-5.6-sol": -10.208933366870706,
+     "gpt-5.6-terra": -10.40540102534635,
+     "gpt-5.6-luna": -7.589800836848674
+    },
+    "m03": {
+     "gpt-6.2-sol": -14.092118680189024,
+     "gpt-6.2-astra": -14.407505407212156,
+     "gpt-6.1-sol": -13.151283457999599,
+     "gpt-6-astra": -13.462965985272636,
+     "gpt-6.1-terra": -12.622362693199559,
+     "gpt-6-sol": -11.995386201912542,
+     "gpt-6-luna": -11.623962298933183,
+     "gpt-5.6-sol": -9.75989526195309,
+     "gpt-5.6-terra": -10.076732450191495,
+     "gpt-5.6-luna": -8.16602418296762
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -129.22798154595003,
+    "gpt-6.2-astra": -131.70178223244437,
+    "gpt-6.1-sol": -122.16963307960927,
+    "gpt-6-astra": -124.63618076081517,
+    "gpt-6.1-terra": -119.46893535696233,
+    "gpt-6-sol": -118.44463255530236,
+    "gpt-6-luna": -108.65298807485672,
+    "gpt-5.6-sol": -108.94018244162123,
+    "gpt-5.6-terra": -107.61814599395058,
+    "gpt-5.6-luna": -86.4054672350367
+   },
+   "novelty": 0.02
+  },
+  {
+   "name": "holdout:gpt-5.6-sol",
+   "text": "### 1\n\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unavailable Thursday afternoon, so I won’t be able to attend. Please feel free to send along any notes or action items afterward.\n\nBest,  \n[Your Name]\n\n### 2\n\nAsk questions early, take notes, and don’t worry about knowing everything—no one expects you to. Focus on understanding the codebase and the reasons behind decisions, seek feedback regularly, and make small, well-tested changes. Communicate when you’re blocked, be dependable, and remember that collaboration is just as important as coding skill.\n\n### 3\n\nSunlight looks white, but it contains all the colors of the rainbow. When sunlight enters Earth’s atmosphere, it bumps into tiny molecules that scatter blue light more strongly than most other colors, sending it across the sky and into your eyes.\n\n### 4\n\nHi [Neighbor’s Name],\n\nWould you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. I’d really appreciate your help—thank you for understanding.\n\n[Your Name]\n\n### 5\n\nWelcome to the hiking club! We’re glad you’ve joined us and look forward to exploring the trails together. Whether you’re an experienced hiker or just getting started, we hope you’ll enjoy the scenery, camaraderie, and adventures ahead.\n\n### 6\n\nCongratulations on your promotion! It’s well deserved, and I’m excited to see you take on your new role. Wishing you every success!\n\n### 7\n\nSubject: Reminder: Overdue Invoice [Invoice Number]\n\nHi [Client Name],\n\nI’m writing with a friendly reminder that invoice [Invoice Number], due on [Due Date], remains outstanding. Please let me know when we can expect payment or if you have any questions about the invoice.\n\nThank you,  \n[Your Name]\n\n### 8\n\nHi [Customer Name],\n\nI’m sorry your order has been delayed. It is currently expected to arrive by [Updated Delivery Date]. We’ll send you tracking updates as soon as they become available, and we appreciate your patience.\n\nBest,  \n[Company/Agent Name]\n\n### 9\n\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses the boundary called the event horizon. Most black holes form when massive stars collapse, packing an enormous amount of matter into a very small area.\n\n### 10\n\nStay refreshed wherever you go with this durable stainless steel water bottle, designed to keep drinks cold or hot for hours. Its leak-resistant lid, wide opening, and reusable, easy-to-clean construction make it ideal for work, workouts, travel, and everyday adventures.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unavailable Thursday afternoon, so I won’t be able to attend. Please feel free to send along any notes or action items afterward.\n\nBest,  \n[Your Name]",
+    "advice": "Ask questions early, take notes, and don’t worry about knowing everything—no one expects you to. Focus on understanding the codebase and the reasons behind decisions, seek feedback regularly, and make small, well-tested changes. Communicate when you’re blocked, be dependable, and remember that collaboration is just as important as coding skill.",
+    "explain": "Sunlight looks white, but it contains all the colors of the rainbow. When sunlight enters Earth’s atmosphere, it bumps into tiny molecules that scatter blue light more strongly than most other colors, sending it across the sky and into your eyes.",
+    "m25": "Hi [Neighbor’s Name],\n\nWould you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. I’d really appreciate your help—thank you for understanding.\n\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad you’ve joined us and look forward to exploring the trails together. Whether you’re an experienced hiker or just getting started, we hope you’ll enjoy the scenery, camaraderie, and adventures ahead.",
+    "m19": "Congratulations on your promotion! It’s well deserved, and I’m excited to see you take on your new role. Wishing you every success!",
+    "m11": "Subject: Reminder: Overdue Invoice [Invoice Number]\n\nHi [Client Name],\n\nI’m writing with a friendly reminder that invoice [Invoice Number], due on [Due Date], remains outstanding. Please let me know when we can expect payment or if you have any questions about the invoice.\n\nThank you,  \n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI’m sorry your order has been delayed. It is currently expected to arrive by [Updated Delivery Date]. We’ll send you tracking updates as soon as they become available, and we appreciate your patience.\n\nBest,  \n[Company/Agent Name]",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses the boundary called the event horizon. Most black holes form when massive stars collapse, packing an enormous amount of matter into a very small area.",
+    "m03": "Stay refreshed wherever you go with this durable stainless steel water bottle, designed to keep drinks cold or hot for hours. Its leak-resistant lid, wide opening, and reusable, easy-to-clean construction make it ideal for work, workouts, travel, and everyday adventures."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.731289929784268,
+     "gpt-6.2-astra": -11.448086346396082,
+     "gpt-6.1-sol": -8.783266927368398,
+     "gpt-6-astra": -8.677073248785117,
+     "gpt-6.1-terra": -10.22725193181126,
+     "gpt-6-sol": -9.546555951137016,
+     "gpt-6-luna": -9.37129106184314,
+     "gpt-5.6-sol": -8.14478971864005,
+     "gpt-5.6-terra": -9.890818120324376,
+     "gpt-5.6-luna": -11.092594002272447
+    },
+    "advice": {
+     "gpt-6.2-sol": -15.114526927676902,
+     "gpt-6.2-astra": -15.854080333247259,
+     "gpt-6.1-sol": -14.711945899581075,
+     "gpt-6-astra": -14.65730823888498,
+     "gpt-6.1-terra": -12.605610090072425,
+     "gpt-6-sol": -13.104684910023437,
+     "gpt-6-luna": -13.179642391894287,
+     "gpt-5.6-sol": -9.828707110706643,
+     "gpt-5.6-terra": -13.519266347358588,
+     "gpt-5.6-luna": -12.889723370359391
+    },
+    "explain": {
+     "gpt-6.2-sol": -11.220222633834709,
+     "gpt-6.2-astra": -12.072359908128984,
+     "gpt-6.1-sol": -10.626750898326609,
+     "gpt-6-astra": -11.011254656492714,
+     "gpt-6.1-terra": -9.34610316296889,
+     "gpt-6-sol": -10.184001861548822,
+     "gpt-6-luna": -10.769413524813032,
+     "gpt-5.6-sol": -8.221666517824508,
+     "gpt-5.6-terra": -11.47029649149534,
+     "gpt-5.6-luna": -10.842657039546468
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.144363039107336,
+     "gpt-6.2-astra": -11.922047000266101,
+     "gpt-6.1-sol": -10.1346116620207,
+     "gpt-6-astra": -10.36666054201336,
+     "gpt-6.1-terra": -10.42076415742643,
+     "gpt-6-sol": -9.330066676305913,
+     "gpt-6-luna": -7.8290480911775635,
+     "gpt-5.6-sol": -7.4627712202257515,
+     "gpt-5.6-terra": -10.43807903532046,
+     "gpt-5.6-luna": -8.557375963515845
+    },
+    "m23": {
+     "gpt-6.2-sol": -13.251008940966837,
+     "gpt-6.2-astra": -13.020342372528127,
+     "gpt-6.1-sol": -11.21508595275914,
+     "gpt-6-astra": -11.462571872577449,
+     "gpt-6.1-terra": -10.182061490813219,
+     "gpt-6-sol": -10.535562632547698,
+     "gpt-6-luna": -10.446748899079978,
+     "gpt-5.6-sol": -9.948427553676783,
+     "gpt-5.6-terra": -10.666129610598306,
+     "gpt-5.6-luna": -11.543227547842392
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.558123205937168,
+     "gpt-6.2-astra": -9.643851209430231,
+     "gpt-6.1-sol": -9.341896964073474,
+     "gpt-6-astra": -9.612610902404327,
+     "gpt-6.1-terra": -7.22803189841552,
+     "gpt-6-sol": -7.883549211757472,
+     "gpt-6-luna": -8.085329680284596,
+     "gpt-5.6-sol": -6.462418775386965,
+     "gpt-5.6-terra": -7.958078983103352,
+     "gpt-5.6-luna": -9.013514378950212
+    },
+    "m11": {
+     "gpt-6.2-sol": -10.53703994761792,
+     "gpt-6.2-astra": -11.526190580026949,
+     "gpt-6.1-sol": -10.286844432253893,
+     "gpt-6-astra": -10.251057544781208,
+     "gpt-6.1-terra": -10.071987889319539,
+     "gpt-6-sol": -10.712923954196912,
+     "gpt-6-luna": -9.296657783436363,
+     "gpt-5.6-sol": -7.98816016709627,
+     "gpt-5.6-terra": -9.592775069584757,
+     "gpt-5.6-luna": -10.215631927610463
+    },
+    "m06": {
+     "gpt-6.2-sol": -13.425272882059245,
+     "gpt-6.2-astra": -14.221271493208762,
+     "gpt-6.1-sol": -13.411245786138076,
+     "gpt-6-astra": -13.835180993608065,
+     "gpt-6.1-terra": -12.567628584490384,
+     "gpt-6-sol": -12.273566194744884,
+     "gpt-6-luna": -12.83789742782927,
+     "gpt-5.6-sol": -8.91074740415894,
+     "gpt-5.6-terra": -10.148326936357648,
+     "gpt-5.6-luna": -10.523584098461154
+    },
+    "m10": {
+     "gpt-6.2-sol": -9.95987340349772,
+     "gpt-6.2-astra": -10.168192138995407,
+     "gpt-6.1-sol": -9.301947299251992,
+     "gpt-6-astra": -9.379012091526773,
+     "gpt-6.1-terra": -9.902086198645588,
+     "gpt-6-sol": -9.815392541237802,
+     "gpt-6-luna": -10.063230890668219,
+     "gpt-5.6-sol": -9.060719033294124,
+     "gpt-5.6-terra": -11.260313847011899,
+     "gpt-5.6-luna": -10.172079656939989
+    },
+    "m03": {
+     "gpt-6.2-sol": -14.36113997489986,
+     "gpt-6.2-astra": -14.646090089561032,
+     "gpt-6.1-sol": -13.28905760436787,
+     "gpt-6-astra": -13.611299583736862,
+     "gpt-6.1-terra": -13.159075448991869,
+     "gpt-6-sol": -13.116544511868742,
+     "gpt-6-luna": -12.71184144030097,
+     "gpt-5.6-sol": -8.65543423419058,
+     "gpt-5.6-terra": -11.035787694638323,
+     "gpt-5.6-luna": -10.0831064395541
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -120.30286088538196,
+    "gpt-6.2-astra": -124.52251147178893,
+    "gpt-6.1-sol": -111.10265342614122,
+    "gpt-6-astra": -112.86402967481085,
+    "gpt-6.1-terra": -105.71060085295512,
+    "gpt-6-sol": -106.50284844536868,
+    "gpt-6-luna": -104.59110119132743,
+    "gpt-5.6-sol": -84.68384173520062,
+    "gpt-5.6-terra": -105.97987213579304,
+    "gpt-5.6-luna": -104.93349442505246
+   },
+   "novelty": 0.0075
+  },
+  {
+   "name": "holdout:gpt-5.6-sol:curly",
+   "text": "### 1\n\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unavailable Thursday afternoon, so I won’t be able to attend. Please feel free to send along any notes or action items afterward.\n\nBest,  \n[Your Name]\n\n### 2\n\nAsk questions early, take notes, and don’t worry about knowing everything—no one expects you to. Focus on understanding the codebase and the reasons behind decisions, seek feedback regularly, and make small, well-tested changes. Communicate when you’re blocked, be dependable, and remember that collaboration is just as important as coding skill.\n\n### 3\n\nSunlight looks white, but it contains all the colors of the rainbow. When sunlight enters Earth’s atmosphere, it bumps into tiny molecules that scatter blue light more strongly than most other colors, sending it across the sky and into your eyes.\n\n### 4\n\nHi [Neighbor’s Name],\n\nWould you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. I’d really appreciate your help—thank you for understanding.\n\n[Your Name]\n\n### 5\n\nWelcome to the hiking club! We’re glad you’ve joined us and look forward to exploring the trails together. Whether you’re an experienced hiker or just getting started, we hope you’ll enjoy the scenery, camaraderie, and adventures ahead.\n\n### 6\n\nCongratulations on your promotion! It’s well deserved, and I’m excited to see you take on your new role. Wishing you every success!\n\n### 7\n\nSubject: Reminder: Overdue Invoice [Invoice Number]\n\nHi [Client Name],\n\nI’m writing with a friendly reminder that invoice [Invoice Number], due on [Due Date], remains outstanding. Please let me know when we can expect payment or if you have any questions about the invoice.\n\nThank you,  \n[Your Name]\n\n### 8\n\nHi [Customer Name],\n\nI’m sorry your order has been delayed. It is currently expected to arrive by [Updated Delivery Date]. We’ll send you tracking updates as soon as they become available, and we appreciate your patience.\n\nBest,  \n[Company/Agent Name]\n\n### 9\n\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses the boundary called the event horizon. Most black holes form when massive stars collapse, packing an enormous amount of matter into a very small area.\n\n### 10\n\nStay refreshed wherever you go with this durable stainless steel water bottle, designed to keep drinks cold or hot for hours. Its leak-resistant lid, wide opening, and reusable, easy-to-clean construction make it ideal for work, workouts, travel, and everyday adventures.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unavailable Thursday afternoon, so I won’t be able to attend. Please feel free to send along any notes or action items afterward.\n\nBest,  \n[Your Name]",
+    "advice": "Ask questions early, take notes, and don’t worry about knowing everything—no one expects you to. Focus on understanding the codebase and the reasons behind decisions, seek feedback regularly, and make small, well-tested changes. Communicate when you’re blocked, be dependable, and remember that collaboration is just as important as coding skill.",
+    "explain": "Sunlight looks white, but it contains all the colors of the rainbow. When sunlight enters Earth’s atmosphere, it bumps into tiny molecules that scatter blue light more strongly than most other colors, sending it across the sky and into your eyes.",
+    "m25": "Hi [Neighbor’s Name],\n\nWould you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. I’d really appreciate your help—thank you for understanding.\n\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad you’ve joined us and look forward to exploring the trails together. Whether you’re an experienced hiker or just getting started, we hope you’ll enjoy the scenery, camaraderie, and adventures ahead.",
+    "m19": "Congratulations on your promotion! It’s well deserved, and I’m excited to see you take on your new role. Wishing you every success!",
+    "m11": "Subject: Reminder: Overdue Invoice [Invoice Number]\n\nHi [Client Name],\n\nI’m writing with a friendly reminder that invoice [Invoice Number], due on [Due Date], remains outstanding. Please let me know when we can expect payment or if you have any questions about the invoice.\n\nThank you,  \n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI’m sorry your order has been delayed. It is currently expected to arrive by [Updated Delivery Date]. We’ll send you tracking updates as soon as they become available, and we appreciate your patience.\n\nBest,  \n[Company/Agent Name]",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses the boundary called the event horizon. Most black holes form when massive stars collapse, packing an enormous amount of matter into a very small area.",
+    "m03": "Stay refreshed wherever you go with this durable stainless steel water bottle, designed to keep drinks cold or hot for hours. Its leak-resistant lid, wide opening, and reusable, easy-to-clean construction make it ideal for work, workouts, travel, and everyday adventures."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.731289929784268,
+     "gpt-6.2-astra": -11.448086346396082,
+     "gpt-6.1-sol": -8.783266927368398,
+     "gpt-6-astra": -8.677073248785117,
+     "gpt-6.1-terra": -10.22725193181126,
+     "gpt-6-sol": -9.546555951137016,
+     "gpt-6-luna": -9.37129106184314,
+     "gpt-5.6-sol": -8.14478971864005,
+     "gpt-5.6-terra": -9.890818120324376,
+     "gpt-5.6-luna": -11.092594002272447
+    },
+    "advice": {
+     "gpt-6.2-sol": -15.114526927676902,
+     "gpt-6.2-astra": -15.854080333247259,
+     "gpt-6.1-sol": -14.711945899581075,
+     "gpt-6-astra": -14.65730823888498,
+     "gpt-6.1-terra": -12.605610090072425,
+     "gpt-6-sol": -13.104684910023437,
+     "gpt-6-luna": -13.179642391894287,
+     "gpt-5.6-sol": -9.828707110706643,
+     "gpt-5.6-terra": -13.519266347358588,
+     "gpt-5.6-luna": -12.889723370359391
+    },
+    "explain": {
+     "gpt-6.2-sol": -11.220222633834709,
+     "gpt-6.2-astra": -12.072359908128984,
+     "gpt-6.1-sol": -10.626750898326609,
+     "gpt-6-astra": -11.011254656492714,
+     "gpt-6.1-terra": -9.34610316296889,
+     "gpt-6-sol": -10.184001861548822,
+     "gpt-6-luna": -10.769413524813032,
+     "gpt-5.6-sol": -8.221666517824508,
+     "gpt-5.6-terra": -11.47029649149534,
+     "gpt-5.6-luna": -10.842657039546468
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.144363039107336,
+     "gpt-6.2-astra": -11.922047000266101,
+     "gpt-6.1-sol": -10.1346116620207,
+     "gpt-6-astra": -10.36666054201336,
+     "gpt-6.1-terra": -10.42076415742643,
+     "gpt-6-sol": -9.330066676305913,
+     "gpt-6-luna": -7.8290480911775635,
+     "gpt-5.6-sol": -7.4627712202257515,
+     "gpt-5.6-terra": -10.43807903532046,
+     "gpt-5.6-luna": -8.557375963515845
+    },
+    "m23": {
+     "gpt-6.2-sol": -13.251008940966837,
+     "gpt-6.2-astra": -13.020342372528127,
+     "gpt-6.1-sol": -11.21508595275914,
+     "gpt-6-astra": -11.462571872577449,
+     "gpt-6.1-terra": -10.182061490813219,
+     "gpt-6-sol": -10.535562632547698,
+     "gpt-6-luna": -10.446748899079978,
+     "gpt-5.6-sol": -9.948427553676783,
+     "gpt-5.6-terra": -10.666129610598306,
+     "gpt-5.6-luna": -11.543227547842392
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.558123205937168,
+     "gpt-6.2-astra": -9.643851209430231,
+     "gpt-6.1-sol": -9.341896964073474,
+     "gpt-6-astra": -9.612610902404327,
+     "gpt-6.1-terra": -7.22803189841552,
+     "gpt-6-sol": -7.883549211757472,
+     "gpt-6-luna": -8.085329680284596,
+     "gpt-5.6-sol": -6.462418775386965,
+     "gpt-5.6-terra": -7.958078983103352,
+     "gpt-5.6-luna": -9.013514378950212
+    },
+    "m11": {
+     "gpt-6.2-sol": -10.53703994761792,
+     "gpt-6.2-astra": -11.526190580026949,
+     "gpt-6.1-sol": -10.286844432253893,
+     "gpt-6-astra": -10.251057544781208,
+     "gpt-6.1-terra": -10.071987889319539,
+     "gpt-6-sol": -10.712923954196912,
+     "gpt-6-luna": -9.296657783436363,
+     "gpt-5.6-sol": -7.98816016709627,
+     "gpt-5.6-terra": -9.592775069584757,
+     "gpt-5.6-luna": -10.215631927610463
+    },
+    "m06": {
+     "gpt-6.2-sol": -13.425272882059245,
+     "gpt-6.2-astra": -14.221271493208762,
+     "gpt-6.1-sol": -13.411245786138076,
+     "gpt-6-astra": -13.835180993608065,
+     "gpt-6.1-terra": -12.567628584490384,
+     "gpt-6-sol": -12.273566194744884,
+     "gpt-6-luna": -12.83789742782927,
+     "gpt-5.6-sol": -8.91074740415894,
+     "gpt-5.6-terra": -10.148326936357648,
+     "gpt-5.6-luna": -10.523584098461154
+    },
+    "m10": {
+     "gpt-6.2-sol": -9.95987340349772,
+     "gpt-6.2-astra": -10.168192138995407,
+     "gpt-6.1-sol": -9.301947299251992,
+     "gpt-6-astra": -9.379012091526773,
+     "gpt-6.1-terra": -9.902086198645588,
+     "gpt-6-sol": -9.815392541237802,
+     "gpt-6-luna": -10.063230890668219,
+     "gpt-5.6-sol": -9.060719033294124,
+     "gpt-5.6-terra": -11.260313847011899,
+     "gpt-5.6-luna": -10.172079656939989
+    },
+    "m03": {
+     "gpt-6.2-sol": -14.36113997489986,
+     "gpt-6.2-astra": -14.646090089561032,
+     "gpt-6.1-sol": -13.28905760436787,
+     "gpt-6-astra": -13.611299583736862,
+     "gpt-6.1-terra": -13.159075448991869,
+     "gpt-6-sol": -13.116544511868742,
+     "gpt-6-luna": -12.71184144030097,
+     "gpt-5.6-sol": -8.65543423419058,
+     "gpt-5.6-terra": -11.035787694638323,
+     "gpt-5.6-luna": -10.0831064395541
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -120.30286088538196,
+    "gpt-6.2-astra": -124.52251147178893,
+    "gpt-6.1-sol": -111.10265342614122,
+    "gpt-6-astra": -112.86402967481085,
+    "gpt-6.1-terra": -105.71060085295512,
+    "gpt-6-sol": -106.50284844536868,
+    "gpt-6-luna": -104.59110119132743,
+    "gpt-5.6-sol": -84.68384173520062,
+    "gpt-5.6-terra": -105.97987213579304,
+    "gpt-5.6-luna": -104.93349442505246
+   },
+   "novelty": 0.0075
+  },
+  {
+   "name": "holdout:gpt-5.6-terra",
+   "text": "### 1\nSubject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I am unavailable Thursday afternoon and will need to decline. Please feel free to share any notes or follow-up items.\n\n### 2\n- Focus on learning the codebase and asking thoughtful questions rather than trying to know everything immediately.\n- Break work into small pieces, communicate progress early, and ask for help when you are blocked.\n- Write clear, maintainable code and tests; your future teammates, including you, will appreciate it.\n- Seek feedback regularly and treat mistakes as part of becoming a stronger engineer.\n- Build good habits around documentation, code reviews, and understanding the user impact of your work.\n\n### 3\nSunlight looks white, but it is made of many colors. As sunlight passes through Earth's air, tiny air particles scatter blue light more than most other colors, sending blue light around the sky and into our eyes.\n\n### 4\nHi [Neighbor's Name],\n\nI hope you're doing well. I wanted to mention that your dog has been barking quite a bit at night lately, and it has been making it difficult to sleep. Would you mind looking into it? I would really appreciate it.\n\nThanks,\n[Your Name]\n\n### 5\nWelcome to the hiking club! We're glad to have you with us and look forward to exploring new trails, enjoying the outdoors, and sharing great adventures together. We hope to see you on a hike soon!\n\n### 6\nCongratulations on your promotion! This is very well deserved, and I'm excited to see all you accomplish in your new role. Wishing you every success.\n\n### 7\nSubject: Friendly Reminder: Outstanding Invoice\n\nHi [Client Name],\n\nI hope you are well. This is a friendly reminder that invoice #[Invoice Number], dated [Date], is now overdue. Please let us know if you have any questions or if there is anything we can provide to help process payment.\n\nThank you,\n[Your Name]\n\n### 8\nHi [Customer Name],\n\nI'm sorry your order has been delayed. It is currently expected to arrive by [updated delivery date]. We appreciate your patience and will keep you updated if anything changes.\n\n### 9\nA black hole is a place in space where gravity is so strong that nothing, not even light, can escape once it gets too close. It can form when a very large star collapses at the end of its life.\n\n### 10\nStay hydrated wherever you go with this durable stainless steel water bottle. Its double-wall insulation helps keep cold drinks cold and hot drinks hot for hours, while the leak-resistant lid makes it easy to toss into a bag with confidence. Reusable, easy to carry, and built for everyday adventures, it is a practical alternative to single-use plastic bottles.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I am unavailable Thursday afternoon and will need to decline. Please feel free to share any notes or follow-up items.",
+    "advice": "- Focus on learning the codebase and asking thoughtful questions rather than trying to know everything immediately.\n- Break work into small pieces, communicate progress early, and ask for help when you are blocked.\n- Write clear, maintainable code and tests; your future teammates, including you, will appreciate it.\n- Seek feedback regularly and treat mistakes as part of becoming a stronger engineer.\n- Build good habits around documentation, code reviews, and understanding the user impact of your work.",
+    "explain": "Sunlight looks white, but it is made of many colors. As sunlight passes through Earth's air, tiny air particles scatter blue light more than most other colors, sending blue light around the sky and into our eyes.",
+    "m25": "Hi [Neighbor's Name],\n\nI hope you're doing well. I wanted to mention that your dog has been barking quite a bit at night lately, and it has been making it difficult to sleep. Would you mind looking into it? I would really appreciate it.\n\nThanks,\n[Your Name]",
+    "m23": "Welcome to the hiking club! We're glad to have you with us and look forward to exploring new trails, enjoying the outdoors, and sharing great adventures together. We hope to see you on a hike soon!",
+    "m19": "Congratulations on your promotion! This is very well deserved, and I'm excited to see all you accomplish in your new role. Wishing you every success.",
+    "m11": "Subject: Friendly Reminder: Outstanding Invoice\n\nHi [Client Name],\n\nI hope you are well. This is a friendly reminder that invoice #[Invoice Number], dated [Date], is now overdue. Please let us know if you have any questions or if there is anything we can provide to help process payment.\n\nThank you,\n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI'm sorry your order has been delayed. It is currently expected to arrive by [updated delivery date]. We appreciate your patience and will keep you updated if anything changes.",
+    "m10": "A black hole is a place in space where gravity is so strong that nothing, not even light, can escape once it gets too close. It can form when a very large star collapses at the end of its life.",
+    "m03": "Stay hydrated wherever you go with this durable stainless steel water bottle. Its double-wall insulation helps keep cold drinks cold and hot drinks hot for hours, while the leak-resistant lid makes it easy to toss into a bag with confidence. Reusable, easy to carry, and built for everyday adventures, it is a practical alternative to single-use plastic bottles."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -13.278699198410084,
+     "gpt-6.2-astra": -13.283008509449553,
+     "gpt-6.1-sol": -10.16371644729676,
+     "gpt-6-astra": -10.200166751237589,
+     "gpt-6.1-terra": -10.950151410192827,
+     "gpt-6-sol": -11.514077915920943,
+     "gpt-6-luna": -10.536342133381048,
+     "gpt-5.6-sol": -9.504423549796066,
+     "gpt-5.6-terra": -8.304180332593644,
+     "gpt-5.6-luna": -12.356530609581553
+    },
+    "advice": {
+     "gpt-6.2-sol": -15.364406073687714,
+     "gpt-6.2-astra": -15.833313109578118,
+     "gpt-6.1-sol": -14.86104826883092,
+     "gpt-6-astra": -15.078825260540263,
+     "gpt-6.1-terra": -13.837926122698871,
+     "gpt-6-sol": -14.672645939091014,
+     "gpt-6-luna": -14.398475842396817,
+     "gpt-5.6-sol": -14.216945211064344,
+     "gpt-5.6-terra": -11.998439241728008,
+     "gpt-5.6-luna": -13.777360532856513
+    },
+    "explain": {
+     "gpt-6.2-sol": -11.890791245311405,
+     "gpt-6.2-astra": -12.652490007452075,
+     "gpt-6.1-sol": -12.846617775324006,
+     "gpt-6-astra": -13.230744572004562,
+     "gpt-6.1-terra": -10.669025301802652,
+     "gpt-6-sol": -9.923040959469496,
+     "gpt-6-luna": -9.821969322449707,
+     "gpt-5.6-sol": -10.610594602013922,
+     "gpt-5.6-terra": -8.904342279638097,
+     "gpt-5.6-luna": -9.646885008531548
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.585408224752413,
+     "gpt-6.2-astra": -12.531383179827007,
+     "gpt-6.1-sol": -11.569065815057877,
+     "gpt-6-astra": -11.983738283363781,
+     "gpt-6.1-terra": -10.83287054113406,
+     "gpt-6-sol": -11.014711921635065,
+     "gpt-6-luna": -11.833132288660309,
+     "gpt-5.6-sol": -12.049239143368489,
+     "gpt-5.6-terra": -8.35917074601149,
+     "gpt-5.6-luna": -12.214550666739541
+    },
+    "m23": {
+     "gpt-6.2-sol": -13.007005748449993,
+     "gpt-6.2-astra": -12.738636140036462,
+     "gpt-6.1-sol": -11.23343201857885,
+     "gpt-6-astra": -11.478475328788528,
+     "gpt-6.1-terra": -10.575244257437983,
+     "gpt-6-sol": -11.699418776412134,
+     "gpt-6-luna": -10.523181898147625,
+     "gpt-5.6-sol": -10.326112482118777,
+     "gpt-5.6-terra": -8.711784286282862,
+     "gpt-5.6-luna": -10.357665572323786
+    },
+    "m19": {
+     "gpt-6.2-sol": -10.886639430644767,
+     "gpt-6.2-astra": -11.17883262867679,
+     "gpt-6.1-sol": -10.936793858897587,
+     "gpt-6-astra": -11.00630517206272,
+     "gpt-6.1-terra": -9.38213013365215,
+     "gpt-6-sol": -10.310019625195247,
+     "gpt-6-luna": -9.19405170351273,
+     "gpt-5.6-sol": -9.274587704968809,
+     "gpt-5.6-terra": -7.093233756292255,
+     "gpt-5.6-luna": -8.6454346608954
+    },
+    "m11": {
+     "gpt-6.2-sol": -12.625194123956371,
+     "gpt-6.2-astra": -13.801335678749004,
+     "gpt-6.1-sol": -11.902605510688502,
+     "gpt-6-astra": -11.992443119828541,
+     "gpt-6.1-terra": -12.283299514433658,
+     "gpt-6-sol": -12.487692276667241,
+     "gpt-6-luna": -11.491348177964152,
+     "gpt-5.6-sol": -11.262878708833552,
+     "gpt-5.6-terra": -8.299805869189306,
+     "gpt-5.6-luna": -11.102475858348608
+    },
+    "m06": {
+     "gpt-6.2-sol": -13.27792908741862,
+     "gpt-6.2-astra": -14.208128645794481,
+     "gpt-6.1-sol": -13.632997174897632,
+     "gpt-6-astra": -13.849873123365057,
+     "gpt-6.1-terra": -12.534172776734774,
+     "gpt-6-sol": -12.786556412762536,
+     "gpt-6-luna": -12.727423516806077,
+     "gpt-5.6-sol": -9.591602445885304,
+     "gpt-5.6-terra": -7.967079348438668,
+     "gpt-5.6-luna": -9.52840211047592
+    },
+    "m10": {
+     "gpt-6.2-sol": -10.84379929581096,
+     "gpt-6.2-astra": -11.094435611238982,
+     "gpt-6.1-sol": -10.777726079563028,
+     "gpt-6-astra": -11.002480321354566,
+     "gpt-6.1-terra": -10.7081260589807,
+     "gpt-6-sol": -8.756924123145936,
+     "gpt-6-luna": -9.208310330129638,
+     "gpt-5.6-sol": -9.470830541575456,
+     "gpt-5.6-terra": -7.374852844181024,
+     "gpt-5.6-luna": -10.36453742274832
+    },
+    "m03": {
+     "gpt-6.2-sol": -13.984090505698457,
+     "gpt-6.2-astra": -14.3751319567782,
+     "gpt-6.1-sol": -13.31684249195105,
+     "gpt-6-astra": -13.573002192084878,
+     "gpt-6.1-terra": -13.109361621810576,
+     "gpt-6-sol": -12.62438194048492,
+     "gpt-6-luna": -12.56888932762017,
+     "gpt-5.6-sol": -11.341632302213323,
+     "gpt-5.6-terra": -9.080217899920182,
+     "gpt-5.6-luna": -11.25449262097403
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -126.74396293414078,
+    "gpt-6.2-astra": -131.69669546758064,
+    "gpt-6.1-sol": -121.2408454410862,
+    "gpt-6-astra": -123.39605412463047,
+    "gpt-6.1-terra": -114.88230773887825,
+    "gpt-6-sol": -115.78946989078455,
+    "gpt-6-luna": -112.30312454106829,
+    "gpt-5.6-sol": -107.64884669183805,
+    "gpt-5.6-terra": -86.09310660427555,
+    "gpt-5.6-luna": -109.24833506347524
+   },
+   "novelty": 0.014407179971658007
+  },
+  {
+   "name": "holdout:gpt-5.6-terra:curly",
+   "text": "### 1\nSubject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I am unavailable Thursday afternoon and will need to decline. Please feel free to share any notes or follow-up items.\n\n### 2\n- Focus on learning the codebase and asking thoughtful questions rather than trying to know everything immediately.\n- Break work into small pieces, communicate progress early, and ask for help when you are blocked.\n- Write clear, maintainable code and tests; your future teammates, including you, will appreciate it.\n- Seek feedback regularly and treat mistakes as part of becoming a stronger engineer.\n- Build good habits around documentation, code reviews, and understanding the user impact of your work.\n\n### 3\nSunlight looks white, but it is made of many colors. As sunlight passes through Earth’s air, tiny air particles scatter blue light more than most other colors, sending blue light around the sky and into our eyes.\n\n### 4\nHi [Neighbor’s Name],\n\nI hope you’re doing well. I wanted to mention that your dog has been barking quite a bit at night lately, and it has been making it difficult to sleep. Would you mind looking into it? I would really appreciate it.\n\nThanks,\n[Your Name]\n\n### 5\nWelcome to the hiking club! We’re glad to have you with us and look forward to exploring new trails, enjoying the outdoors, and sharing great adventures together. We hope to see you on a hike soon!\n\n### 6\nCongratulations on your promotion! This is very well deserved, and I’m excited to see all you accomplish in your new role. Wishing you every success.\n\n### 7\nSubject: Friendly Reminder: Outstanding Invoice\n\nHi [Client Name],\n\nI hope you are well. This is a friendly reminder that invoice #[Invoice Number], dated [Date], is now overdue. Please let us know if you have any questions or if there is anything we can provide to help process payment.\n\nThank you,\n[Your Name]\n\n### 8\nHi [Customer Name],\n\nI’m sorry your order has been delayed. It is currently expected to arrive by [updated delivery date]. We appreciate your patience and will keep you updated if anything changes.\n\n### 9\nA black hole is a place in space where gravity is so strong that nothing, not even light, can escape once it gets too close. It can form when a very large star collapses at the end of its life.\n\n### 10\nStay hydrated wherever you go with this durable stainless steel water bottle. Its double-wall insulation helps keep cold drinks cold and hot drinks hot for hours, while the leak-resistant lid makes it easy to toss into a bag with confidence. Reusable, easy to carry, and built for everyday adventures, it is a practical alternative to single-use plastic bottles.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nThank you for the invitation. Unfortunately, I am unavailable Thursday afternoon and will need to decline. Please feel free to share any notes or follow-up items.",
+    "advice": "- Focus on learning the codebase and asking thoughtful questions rather than trying to know everything immediately.\n- Break work into small pieces, communicate progress early, and ask for help when you are blocked.\n- Write clear, maintainable code and tests; your future teammates, including you, will appreciate it.\n- Seek feedback regularly and treat mistakes as part of becoming a stronger engineer.\n- Build good habits around documentation, code reviews, and understanding the user impact of your work.",
+    "explain": "Sunlight looks white, but it is made of many colors. As sunlight passes through Earth’s air, tiny air particles scatter blue light more than most other colors, sending blue light around the sky and into our eyes.",
+    "m25": "Hi [Neighbor’s Name],\n\nI hope you’re doing well. I wanted to mention that your dog has been barking quite a bit at night lately, and it has been making it difficult to sleep. Would you mind looking into it? I would really appreciate it.\n\nThanks,\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad to have you with us and look forward to exploring new trails, enjoying the outdoors, and sharing great adventures together. We hope to see you on a hike soon!",
+    "m19": "Congratulations on your promotion! This is very well deserved, and I’m excited to see all you accomplish in your new role. Wishing you every success.",
+    "m11": "Subject: Friendly Reminder: Outstanding Invoice\n\nHi [Client Name],\n\nI hope you are well. This is a friendly reminder that invoice #[Invoice Number], dated [Date], is now overdue. Please let us know if you have any questions or if there is anything we can provide to help process payment.\n\nThank you,\n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI’m sorry your order has been delayed. It is currently expected to arrive by [updated delivery date]. We appreciate your patience and will keep you updated if anything changes.",
+    "m10": "A black hole is a place in space where gravity is so strong that nothing, not even light, can escape once it gets too close. It can form when a very large star collapses at the end of its life.",
+    "m03": "Stay hydrated wherever you go with this durable stainless steel water bottle. Its double-wall insulation helps keep cold drinks cold and hot drinks hot for hours, while the leak-resistant lid makes it easy to toss into a bag with confidence. Reusable, easy to carry, and built for everyday adventures, it is a practical alternative to single-use plastic bottles."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -13.278699198410084,
+     "gpt-6.2-astra": -13.283008509449553,
+     "gpt-6.1-sol": -10.16371644729676,
+     "gpt-6-astra": -10.200166751237589,
+     "gpt-6.1-terra": -10.950151410192827,
+     "gpt-6-sol": -11.514077915920943,
+     "gpt-6-luna": -10.536342133381048,
+     "gpt-5.6-sol": -9.504423549796066,
+     "gpt-5.6-terra": -8.304180332593644,
+     "gpt-5.6-luna": -12.356530609581553
+    },
+    "advice": {
+     "gpt-6.2-sol": -15.364406073687714,
+     "gpt-6.2-astra": -15.833313109578118,
+     "gpt-6.1-sol": -14.86104826883092,
+     "gpt-6-astra": -15.078825260540263,
+     "gpt-6.1-terra": -13.837926122698871,
+     "gpt-6-sol": -14.672645939091014,
+     "gpt-6-luna": -14.398475842396817,
+     "gpt-5.6-sol": -14.216945211064344,
+     "gpt-5.6-terra": -11.998439241728008,
+     "gpt-5.6-luna": -13.777360532856513
+    },
+    "explain": {
+     "gpt-6.2-sol": -11.734861447390777,
+     "gpt-6.2-astra": -12.690545114496263,
+     "gpt-6.1-sol": -12.604173535805185,
+     "gpt-6-astra": -13.034988948829943,
+     "gpt-6.1-terra": -10.372541105055737,
+     "gpt-6-sol": -9.750982550158817,
+     "gpt-6-luna": -9.776807778468442,
+     "gpt-5.6-sol": -10.40383716527595,
+     "gpt-5.6-terra": -9.209706856792984,
+     "gpt-5.6-luna": -9.44361938134877
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.399519901475067,
+     "gpt-6.2-astra": -12.387393182271925,
+     "gpt-6.1-sol": -11.218464215911183,
+     "gpt-6-astra": -11.718323470944144,
+     "gpt-6.1-terra": -10.079065816838368,
+     "gpt-6-sol": -10.440401038448528,
+     "gpt-6-luna": -11.45707732062996,
+     "gpt-5.6-sol": -11.640837982583147,
+     "gpt-5.6-terra": -8.749517672078566,
+     "gpt-5.6-luna": -11.845919930543726
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.715380895761278,
+     "gpt-6.2-astra": -12.591909991850486,
+     "gpt-6.1-sol": -10.832314473325386,
+     "gpt-6-astra": -11.116783983758962,
+     "gpt-6.1-terra": -10.05862020479689,
+     "gpt-6-sol": -11.153345094673856,
+     "gpt-6-luna": -9.990701767000782,
+     "gpt-5.6-sol": -9.873318916616448,
+     "gpt-5.6-terra": -8.868526619119052,
+     "gpt-5.6-luna": -9.986734891185808
+    },
+    "m19": {
+     "gpt-6.2-sol": -10.462840747957895,
+     "gpt-6.2-astra": -11.026277188982267,
+     "gpt-6.1-sol": -10.697809674108257,
+     "gpt-6-astra": -10.764352699605364,
+     "gpt-6.1-terra": -8.778767814707308,
+     "gpt-6-sol": -9.623389015004857,
+     "gpt-6-luna": -8.595683894876773,
+     "gpt-5.6-sol": -8.595765289809922,
+     "gpt-5.6-terra": -7.250579433305575,
+     "gpt-5.6-luna": -8.055620714138001
+    },
+    "m11": {
+     "gpt-6.2-sol": -12.625194123956371,
+     "gpt-6.2-astra": -13.801335678749004,
+     "gpt-6.1-sol": -11.902605510688502,
+     "gpt-6-astra": -11.992443119828541,
+     "gpt-6.1-terra": -12.283299514433658,
+     "gpt-6-sol": -12.487692276667241,
+     "gpt-6-luna": -11.491348177964152,
+     "gpt-5.6-sol": -11.262878708833552,
+     "gpt-5.6-terra": -8.299805869189306,
+     "gpt-5.6-luna": -11.102475858348608
+    },
+    "m06": {
+     "gpt-6.2-sol": -12.897093118933359,
+     "gpt-6.2-astra": -13.965178468574319,
+     "gpt-6.1-sol": -13.15415679613675,
+     "gpt-6-astra": -13.321782802163987,
+     "gpt-6.1-terra": -11.905972880978831,
+     "gpt-6-sol": -12.138926828668481,
+     "gpt-6-luna": -12.204541975390311,
+     "gpt-5.6-sol": -9.089331002164487,
+     "gpt-5.6-terra": -8.164964205714524,
+     "gpt-5.6-luna": -9.36687357775554
+    },
+    "m10": {
+     "gpt-6.2-sol": -10.84379929581096,
+     "gpt-6.2-astra": -11.094435611238982,
+     "gpt-6.1-sol": -10.777726079563028,
+     "gpt-6-astra": -11.002480321354566,
+     "gpt-6.1-terra": -10.7081260589807,
+     "gpt-6-sol": -8.756924123145936,
+     "gpt-6-luna": -9.208310330129638,
+     "gpt-5.6-sol": -9.470830541575456,
+     "gpt-5.6-terra": -7.374852844181024,
+     "gpt-5.6-luna": -10.36453742274832
+    },
+    "m03": {
+     "gpt-6.2-sol": -13.984090505698457,
+     "gpt-6.2-astra": -14.3751319567782,
+     "gpt-6.1-sol": -13.31684249195105,
+     "gpt-6-astra": -13.573002192084878,
+     "gpt-6.1-terra": -13.109361621810576,
+     "gpt-6-sol": -12.62438194048492,
+     "gpt-6-luna": -12.56888932762017,
+     "gpt-5.6-sol": -11.341632302213323,
+     "gpt-5.6-terra": -9.080217899920182,
+     "gpt-5.6-luna": -11.25449262097403
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -125.30588530908197,
+    "gpt-6.2-astra": -131.0485288119691,
+    "gpt-6.1-sol": -119.52885749361701,
+    "gpt-6-astra": -121.80314955034825,
+    "gpt-6.1-terra": -112.08383255049375,
+    "gpt-6-sol": -113.16276672226459,
+    "gpt-6-luna": -110.22817854785809,
+    "gpt-5.6-sol": -105.3998006699327,
+    "gpt-5.6-terra": -87.30079097462287,
+    "gpt-5.6-luna": -107.55416553948088
+   },
+   "novelty": 0.014407179971658007
+  },
+  {
+   "name": "holdout:gpt-6-astra",
+   "text": "### 1\nSubject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. Please feel free to send along any notes or follow-up items afterward.\n\nBest,\n[Your Name]\n### 2\nYour first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions early, but first spend a little time investigating so you can explain what you tried.\n- Start with small changes. Read nearby code, follow existing patterns, and test your work.\n- Keep notes on setup steps, unfamiliar terms, and decisions so you don’t have to rediscover them.\n- Share progress and blockers before someone has to ask. “I’m stuck here, and I’ve tried these two things” is a useful update.\n- Treat code review as collaboration, not a judgment of your ability.\n- Build relationships and maintain reasonable working hours. Reliability matters more than looking busy.\n\nYou’ll make mistakes. Own them, help fix them, and use what you learn on the next task.\n### 3\nSunlight looks white, but it’s actually a mixture of all the colors of the rainbow. When it enters Earth’s atmosphere, it bumps into tiny air molecules that scatter some of the light in different directions.\n\nBlue light gets scattered much more than red light because it travels in shorter waves. That scattered blue light reaches your eyes from all across the sky, making the sky look blue.\n\nYou might wonder why it isn’t violet, which has even shorter waves. Sunlight contains less violet, and our eyes are less sensitive to it, so blue is the color we notice most!\n### 4\nHi [Name],\n\nI wanted to let you know that your dog’s barking has been waking me up at night. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks for your understanding,\n[Your Name]\n### 5\nWelcome to the hiking club! Whether you’re new to the trails or an experienced hiker, we’re glad you’re here. We look forward to exploring new places, sharing great views, and enjoying the outdoors together. Bring water, comfortable shoes, and your sense of adventure—we’ll see you on the trail!\n### 6\nCongratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!\n### 7\nSubject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]\n### 8\nHi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Could you please provide your order number so we can check the latest shipping status?\n\nThank you for your patience.\n### 9\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and their cores collapse under their own gravity.\n### 10\nKeep hydration simple with a stainless steel water bottle made for everyday use. Its durable, reusable construction offers an alternative to disposable plastic bottles, while its clean, understated look fits naturally into your daily routine. From your desk to your next outdoor adventure, it’s a practical way to keep water close at hand.",
+   "sections": {
+    "email": "Subject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. Please feel free to send along any notes or follow-up items afterward.\n\nBest,\n[Your Name]",
+    "advice": "Your first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions early, but first spend a little time investigating so you can explain what you tried.\n- Start with small changes. Read nearby code, follow existing patterns, and test your work.\n- Keep notes on setup steps, unfamiliar terms, and decisions so you don’t have to rediscover them.\n- Share progress and blockers before someone has to ask. “I’m stuck here, and I’ve tried these two things” is a useful update.\n- Treat code review as collaboration, not a judgment of your ability.\n- Build relationships and maintain reasonable working hours. Reliability matters more than looking busy.\n\nYou’ll make mistakes. Own them, help fix them, and use what you learn on the next task.",
+    "explain": "Sunlight looks white, but it’s actually a mixture of all the colors of the rainbow. When it enters Earth’s atmosphere, it bumps into tiny air molecules that scatter some of the light in different directions.\n\nBlue light gets scattered much more than red light because it travels in shorter waves. That scattered blue light reaches your eyes from all across the sky, making the sky look blue.\n\nYou might wonder why it isn’t violet, which has even shorter waves. Sunlight contains less violet, and our eyes are less sensitive to it, so blue is the color we notice most!",
+    "m25": "Hi [Name],\n\nI wanted to let you know that your dog’s barking has been waking me up at night. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks for your understanding,\n[Your Name]",
+    "m23": "Welcome to the hiking club! Whether you’re new to the trails or an experienced hiker, we’re glad you’re here. We look forward to exploring new places, sharing great views, and enjoying the outdoors together. Bring water, comfortable shoes, and your sense of adventure—we’ll see you on the trail!",
+    "m19": "Congratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!",
+    "m11": "Subject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Could you please provide your order number so we can check the latest shipping status?\n\nThank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and their cores collapse under their own gravity.",
+    "m03": "Keep hydration simple with a stainless steel water bottle made for everyday use. Its durable, reusable construction offers an alternative to disposable plastic bottles, while its clean, understated look fits naturally into your daily routine. From your desk to your next outdoor adventure, it’s a practical way to keep water close at hand."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.60220562925879,
+     "gpt-6.2-astra": -11.37732058924211,
+     "gpt-6.1-sol": -7.28764071325609,
+     "gpt-6-astra": -7.303399314581915,
+     "gpt-6.1-terra": -8.725084399614694,
+     "gpt-6-sol": -8.648518663015077,
+     "gpt-6-luna": -8.567551598482524,
+     "gpt-5.6-sol": -8.951937608387592,
+     "gpt-5.6-terra": -8.863420661949707,
+     "gpt-5.6-luna": -10.49680466238879
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.369020868004467,
+     "gpt-6.2-astra": -15.01370297611858,
+     "gpt-6.1-sol": -13.007997800007782,
+     "gpt-6-astra": -12.645899438069407,
+     "gpt-6.1-terra": -14.496182663520136,
+     "gpt-6-sol": -14.979857700719446,
+     "gpt-6-luna": -15.552225825835482,
+     "gpt-5.6-sol": -15.618557479015632,
+     "gpt-5.6-terra": -15.157575756694435,
+     "gpt-5.6-luna": -15.499672991113151
+    },
+    "explain": {
+     "gpt-6.2-sol": -12.584530112118287,
+     "gpt-6.2-astra": -12.477414306927013,
+     "gpt-6.1-sol": -10.119882072033661,
+     "gpt-6-astra": -9.788795252902778,
+     "gpt-6.1-terra": -12.044886150012504,
+     "gpt-6-sol": -12.648759884041407,
+     "gpt-6-luna": -12.90257614967691,
+     "gpt-5.6-sol": -12.11729093064938,
+     "gpt-5.6-terra": -12.882811426058566,
+     "gpt-5.6-luna": -13.16735692067575
+    },
+    "m25": {
+     "gpt-6.2-sol": -9.403588067802042,
+     "gpt-6.2-astra": -9.27432018120206,
+     "gpt-6.1-sol": -8.057128520245934,
+     "gpt-6-astra": -7.9560062743036415,
+     "gpt-6.1-terra": -12.443202377267896,
+     "gpt-6-sol": -10.15870533823951,
+     "gpt-6-luna": -11.48061042502028,
+     "gpt-5.6-sol": -12.573470272469041,
+     "gpt-5.6-terra": -11.241165113803337,
+     "gpt-5.6-luna": -11.565209005269164
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.266429704985999,
+     "gpt-6.2-astra": -12.316887210277285,
+     "gpt-6.1-sol": -8.936229031406215,
+     "gpt-6-astra": -8.46508861059894,
+     "gpt-6.1-terra": -10.298607943059363,
+     "gpt-6-sol": -11.2306797595546,
+     "gpt-6-luna": -10.458728443048035,
+     "gpt-5.6-sol": -11.300701177615835,
+     "gpt-5.6-terra": -11.1913466547666,
+     "gpt-5.6-luna": -11.758478495894192
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.639629635510115,
+     "gpt-6.2-astra": -8.844111501377427,
+     "gpt-6.1-sol": -6.492065324217601,
+     "gpt-6-astra": -6.4248228097495765,
+     "gpt-6.1-terra": -8.854118961485886,
+     "gpt-6-sol": -9.457718793013445,
+     "gpt-6-luna": -7.97599173101177,
+     "gpt-5.6-sol": -10.817478664330203,
+     "gpt-5.6-terra": -9.87131202446075,
+     "gpt-5.6-luna": -10.104795908656346
+    },
+    "m11": {
+     "gpt-6.2-sol": -9.840664208617454,
+     "gpt-6.2-astra": -10.968110926229585,
+     "gpt-6.1-sol": -8.563086744518577,
+     "gpt-6-astra": -8.451628606652395,
+     "gpt-6.1-terra": -10.154770276745971,
+     "gpt-6-sol": -10.552319544059754,
+     "gpt-6-luna": -9.82278664105867,
+     "gpt-5.6-sol": -9.886159412795148,
+     "gpt-5.6-terra": -10.52197736644359,
+     "gpt-5.6-luna": -11.0392497391029
+    },
+    "m06": {
+     "gpt-6.2-sol": -10.216825830469404,
+     "gpt-6.2-astra": -10.568349806568031,
+     "gpt-6.1-sol": -8.437823191586665,
+     "gpt-6-astra": -8.2565260749153,
+     "gpt-6.1-terra": -10.998991565244346,
+     "gpt-6-sol": -10.271846216858279,
+     "gpt-6-luna": -13.246561173895827,
+     "gpt-5.6-sol": -13.416311194588829,
+     "gpt-5.6-terra": -13.804440552565207,
+     "gpt-5.6-luna": -13.837990275205375
+    },
+    "m10": {
+     "gpt-6.2-sol": -8.03431605697942,
+     "gpt-6.2-astra": -8.213141451102599,
+     "gpt-6.1-sol": -8.201329902108208,
+     "gpt-6-astra": -7.90953305498801,
+     "gpt-6.1-terra": -9.074580579944055,
+     "gpt-6-sol": -9.495567347558108,
+     "gpt-6-luna": -10.713892949457414,
+     "gpt-5.6-sol": -9.818441101794665,
+     "gpt-5.6-terra": -11.341441787941807,
+     "gpt-5.6-luna": -10.977224413751461
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.536072320668634,
+     "gpt-6.2-astra": -12.604985907319259,
+     "gpt-6.1-sol": -9.94578349359448,
+     "gpt-6-astra": -9.492104717021352,
+     "gpt-6.1-terra": -11.92745026155788,
+     "gpt-6-sol": -12.257800515121462,
+     "gpt-6-luna": -13.430688792852163,
+     "gpt-5.6-sol": -13.820088309845438,
+     "gpt-5.6-terra": -14.46998502084808,
+     "gpt-5.6-luna": -14.03691110842544
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -110.49328243441462,
+    "gpt-6.2-astra": -111.65834485636395,
+    "gpt-6.1-sol": -89.04896679297521,
+    "gpt-6-astra": -86.69380415378332,
+    "gpt-6.1-terra": -109.01787517845274,
+    "gpt-6-sol": -109.70177376218109,
+    "gpt-6-luna": -114.1516137303391,
+    "gpt-5.6-sol": -118.32043615149175,
+    "gpt-5.6-terra": -119.34547636553208,
+    "gpt-5.6-luna": -122.48369352048256
+   },
+   "novelty": 0.01680453431372549
+  },
+  {
+   "name": "holdout:gpt-6-astra:curly",
+   "text": "### 1\nSubject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. Please feel free to send along any notes or follow-up items afterward.\n\nBest,\n[Your Name]\n### 2\nYour first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions early, but first spend a little time investigating so you can explain what you tried.\n- Start with small changes. Read nearby code, follow existing patterns, and test your work.\n- Keep notes on setup steps, unfamiliar terms, and decisions so you don’t have to rediscover them.\n- Share progress and blockers before someone has to ask. “I’m stuck here, and I’ve tried these two things” is a useful update.\n- Treat code review as collaboration, not a judgment of your ability.\n- Build relationships and maintain reasonable working hours. Reliability matters more than looking busy.\n\nYou’ll make mistakes. Own them, help fix them, and use what you learn on the next task.\n### 3\nSunlight looks white, but it’s actually a mixture of all the colors of the rainbow. When it enters Earth’s atmosphere, it bumps into tiny air molecules that scatter some of the light in different directions.\n\nBlue light gets scattered much more than red light because it travels in shorter waves. That scattered blue light reaches your eyes from all across the sky, making the sky look blue.\n\nYou might wonder why it isn’t violet, which has even shorter waves. Sunlight contains less violet, and our eyes are less sensitive to it, so blue is the color we notice most!\n### 4\nHi [Name],\n\nI wanted to let you know that your dog’s barking has been waking me up at night. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks for your understanding,\n[Your Name]\n### 5\nWelcome to the hiking club! Whether you’re new to the trails or an experienced hiker, we’re glad you’re here. We look forward to exploring new places, sharing great views, and enjoying the outdoors together. Bring water, comfortable shoes, and your sense of adventure—we’ll see you on the trail!\n### 6\nCongratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!\n### 7\nSubject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]\n### 8\nHi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Could you please provide your order number so we can check the latest shipping status?\n\nThank you for your patience.\n### 9\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and their cores collapse under their own gravity.\n### 10\nKeep hydration simple with a stainless steel water bottle made for everyday use. Its durable, reusable construction offers an alternative to disposable plastic bottles, while its clean, understated look fits naturally into your daily routine. From your desk to your next outdoor adventure, it’s a practical way to keep water close at hand.",
+   "sections": {
+    "email": "Subject: Thursday Afternoon Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting on Thursday afternoon. Please feel free to send along any notes or follow-up items afterward.\n\nBest,\n[Your Name]",
+    "advice": "Your first job is about learning how to contribute, not proving you already know everything.\n\n- Ask questions early, but first spend a little time investigating so you can explain what you tried.\n- Start with small changes. Read nearby code, follow existing patterns, and test your work.\n- Keep notes on setup steps, unfamiliar terms, and decisions so you don’t have to rediscover them.\n- Share progress and blockers before someone has to ask. “I’m stuck here, and I’ve tried these two things” is a useful update.\n- Treat code review as collaboration, not a judgment of your ability.\n- Build relationships and maintain reasonable working hours. Reliability matters more than looking busy.\n\nYou’ll make mistakes. Own them, help fix them, and use what you learn on the next task.",
+    "explain": "Sunlight looks white, but it’s actually a mixture of all the colors of the rainbow. When it enters Earth’s atmosphere, it bumps into tiny air molecules that scatter some of the light in different directions.\n\nBlue light gets scattered much more than red light because it travels in shorter waves. That scattered blue light reaches your eyes from all across the sky, making the sky look blue.\n\nYou might wonder why it isn’t violet, which has even shorter waves. Sunlight contains less violet, and our eyes are less sensitive to it, so blue is the color we notice most!",
+    "m25": "Hi [Name],\n\nI wanted to let you know that your dog’s barking has been waking me up at night. Could you please help keep things quieter during nighttime hours? I’d really appreciate it.\n\nThanks for your understanding,\n[Your Name]",
+    "m23": "Welcome to the hiking club! Whether you’re new to the trails or an experienced hiker, we’re glad you’re here. We look forward to exploring new places, sharing great views, and enjoying the outdoors together. Bring water, comfortable shoes, and your sense of adventure—we’ll see you on the trail!",
+    "m19": "Congratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!",
+    "m11": "Subject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nThis is a friendly reminder that invoice [Number] for [Amount], due on [Date], is now overdue. Could you please confirm when we can expect payment?\n\nIf you’ve already sent payment, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Could you please provide your order number so we can check the latest shipping status?\n\nThank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and their cores collapse under their own gravity.",
+    "m03": "Keep hydration simple with a stainless steel water bottle made for everyday use. Its durable, reusable construction offers an alternative to disposable plastic bottles, while its clean, understated look fits naturally into your daily routine. From your desk to your next outdoor adventure, it’s a practical way to keep water close at hand."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.60220562925879,
+     "gpt-6.2-astra": -11.37732058924211,
+     "gpt-6.1-sol": -7.28764071325609,
+     "gpt-6-astra": -7.303399314581915,
+     "gpt-6.1-terra": -8.725084399614694,
+     "gpt-6-sol": -8.648518663015077,
+     "gpt-6-luna": -8.567551598482524,
+     "gpt-5.6-sol": -8.951937608387592,
+     "gpt-5.6-terra": -8.863420661949707,
+     "gpt-5.6-luna": -10.49680466238879
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.369020868004467,
+     "gpt-6.2-astra": -15.01370297611858,
+     "gpt-6.1-sol": -13.007997800007782,
+     "gpt-6-astra": -12.645899438069407,
+     "gpt-6.1-terra": -14.496182663520136,
+     "gpt-6-sol": -14.979857700719446,
+     "gpt-6-luna": -15.552225825835482,
+     "gpt-5.6-sol": -15.618557479015632,
+     "gpt-5.6-terra": -15.157575756694435,
+     "gpt-5.6-luna": -15.499672991113151
+    },
+    "explain": {
+     "gpt-6.2-sol": -12.584530112118287,
+     "gpt-6.2-astra": -12.477414306927013,
+     "gpt-6.1-sol": -10.119882072033661,
+     "gpt-6-astra": -9.788795252902778,
+     "gpt-6.1-terra": -12.044886150012504,
+     "gpt-6-sol": -12.648759884041407,
+     "gpt-6-luna": -12.90257614967691,
+     "gpt-5.6-sol": -12.11729093064938,
+     "gpt-5.6-terra": -12.882811426058566,
+     "gpt-5.6-luna": -13.16735692067575
+    },
+    "m25": {
+     "gpt-6.2-sol": -9.403588067802042,
+     "gpt-6.2-astra": -9.27432018120206,
+     "gpt-6.1-sol": -8.057128520245934,
+     "gpt-6-astra": -7.9560062743036415,
+     "gpt-6.1-terra": -12.443202377267896,
+     "gpt-6-sol": -10.15870533823951,
+     "gpt-6-luna": -11.48061042502028,
+     "gpt-5.6-sol": -12.573470272469041,
+     "gpt-5.6-terra": -11.241165113803337,
+     "gpt-5.6-luna": -11.565209005269164
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.266429704985999,
+     "gpt-6.2-astra": -12.316887210277285,
+     "gpt-6.1-sol": -8.936229031406215,
+     "gpt-6-astra": -8.46508861059894,
+     "gpt-6.1-terra": -10.298607943059363,
+     "gpt-6-sol": -11.2306797595546,
+     "gpt-6-luna": -10.458728443048035,
+     "gpt-5.6-sol": -11.300701177615835,
+     "gpt-5.6-terra": -11.1913466547666,
+     "gpt-5.6-luna": -11.758478495894192
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.639629635510115,
+     "gpt-6.2-astra": -8.844111501377427,
+     "gpt-6.1-sol": -6.492065324217601,
+     "gpt-6-astra": -6.4248228097495765,
+     "gpt-6.1-terra": -8.854118961485886,
+     "gpt-6-sol": -9.457718793013445,
+     "gpt-6-luna": -7.97599173101177,
+     "gpt-5.6-sol": -10.817478664330203,
+     "gpt-5.6-terra": -9.87131202446075,
+     "gpt-5.6-luna": -10.104795908656346
+    },
+    "m11": {
+     "gpt-6.2-sol": -9.840664208617454,
+     "gpt-6.2-astra": -10.968110926229585,
+     "gpt-6.1-sol": -8.563086744518577,
+     "gpt-6-astra": -8.451628606652395,
+     "gpt-6.1-terra": -10.154770276745971,
+     "gpt-6-sol": -10.552319544059754,
+     "gpt-6-luna": -9.82278664105867,
+     "gpt-5.6-sol": -9.886159412795148,
+     "gpt-5.6-terra": -10.52197736644359,
+     "gpt-5.6-luna": -11.0392497391029
+    },
+    "m06": {
+     "gpt-6.2-sol": -10.216825830469404,
+     "gpt-6.2-astra": -10.568349806568031,
+     "gpt-6.1-sol": -8.437823191586665,
+     "gpt-6-astra": -8.2565260749153,
+     "gpt-6.1-terra": -10.998991565244346,
+     "gpt-6-sol": -10.271846216858279,
+     "gpt-6-luna": -13.246561173895827,
+     "gpt-5.6-sol": -13.416311194588829,
+     "gpt-5.6-terra": -13.804440552565207,
+     "gpt-5.6-luna": -13.837990275205375
+    },
+    "m10": {
+     "gpt-6.2-sol": -8.03431605697942,
+     "gpt-6.2-astra": -8.213141451102599,
+     "gpt-6.1-sol": -8.201329902108208,
+     "gpt-6-astra": -7.90953305498801,
+     "gpt-6.1-terra": -9.074580579944055,
+     "gpt-6-sol": -9.495567347558108,
+     "gpt-6-luna": -10.713892949457414,
+     "gpt-5.6-sol": -9.818441101794665,
+     "gpt-5.6-terra": -11.341441787941807,
+     "gpt-5.6-luna": -10.977224413751461
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.536072320668634,
+     "gpt-6.2-astra": -12.604985907319259,
+     "gpt-6.1-sol": -9.94578349359448,
+     "gpt-6-astra": -9.492104717021352,
+     "gpt-6.1-terra": -11.92745026155788,
+     "gpt-6-sol": -12.257800515121462,
+     "gpt-6-luna": -13.430688792852163,
+     "gpt-5.6-sol": -13.820088309845438,
+     "gpt-5.6-terra": -14.46998502084808,
+     "gpt-5.6-luna": -14.03691110842544
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -110.49328243441462,
+    "gpt-6.2-astra": -111.65834485636395,
+    "gpt-6.1-sol": -89.04896679297521,
+    "gpt-6-astra": -86.69380415378332,
+    "gpt-6.1-terra": -109.01787517845274,
+    "gpt-6-sol": -109.70177376218109,
+    "gpt-6-luna": -114.1516137303391,
+    "gpt-5.6-sol": -118.32043615149175,
+    "gpt-5.6-terra": -119.34547636553208,
+    "gpt-5.6-luna": -122.48369352048256
+   },
+   "novelty": 0.01680453431372549
+  },
+  {
+   "name": "holdout:gpt-6-luna",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting Thursday afternoon. I appreciate you including me and hope it goes well.\n\nBest,\n[Your Name]\n\n### 2\nBe curious, ask questions, and don’t worry about knowing everything right away. Take time to understand the codebase, communicate clearly with your teammates, and treat feedback as a chance to grow. Small, steady progress adds up.\n\n### 3\nSunlight looks white, but it contains lots of colors. As it passes through the air, tiny particles scatter blue light more than most other colors, so blue light reaches our eyes from all across the sky.\n\n### 4\nHi [Neighbor’s Name], would you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. Thanks so much for understanding.\n\n### 5\nWelcome to the hiking club! We’re glad you’re here. We look forward to exploring trails together, sharing fresh air, and helping everyone enjoy the outdoors.\n\n### 6\nCongratulations on your promotion! It’s wonderful to see your hard work recognized, and I’m excited to see what you accomplish in your new role.\n\n### 7\nSubject: Friendly Reminder: Overdue Invoice\n\nHi [Client’s Name],\n\nJust a friendly reminder that invoice [number] for [amount] was due on [date]. When you have a moment, could you please arrange payment? Let me know if you need another copy or have any questions.\n\nThank you,\n[Your Name]\n\n### 8\nThanks for reaching out, and I’m sorry your order is delayed. We’re checking on its status and will share an updated delivery estimate as soon as we have one. We appreciate your patience.\n\n### 9\nA black hole is a region in space where gravity is so strong that nothing—not even light—can escape. It often forms when a massive star collapses into an extremely small, dense object.\n\n### 10\nStay hydrated wherever the day takes you with this durable stainless steel water bottle. Its reusable design is easy to carry and clean, while the sturdy construction makes it a reliable choice for work, travel, workouts, and outdoor adventures.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting Thursday afternoon. I appreciate you including me and hope it goes well.\n\nBest,\n[Your Name]",
+    "advice": "Be curious, ask questions, and don’t worry about knowing everything right away. Take time to understand the codebase, communicate clearly with your teammates, and treat feedback as a chance to grow. Small, steady progress adds up.",
+    "explain": "Sunlight looks white, but it contains lots of colors. As it passes through the air, tiny particles scatter blue light more than most other colors, so blue light reaches our eyes from all across the sky.",
+    "m25": "Hi [Neighbor’s Name], would you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. Thanks so much for understanding.",
+    "m23": "Welcome to the hiking club! We’re glad you’re here. We look forward to exploring trails together, sharing fresh air, and helping everyone enjoy the outdoors.",
+    "m19": "Congratulations on your promotion! It’s wonderful to see your hard work recognized, and I’m excited to see what you accomplish in your new role.",
+    "m11": "Subject: Friendly Reminder: Overdue Invoice\n\nHi [Client’s Name],\n\nJust a friendly reminder that invoice [number] for [amount] was due on [date]. When you have a moment, could you please arrange payment? Let me know if you need another copy or have any questions.\n\nThank you,\n[Your Name]",
+    "m06": "Thanks for reaching out, and I’m sorry your order is delayed. We’re checking on its status and will share an updated delivery estimate as soon as we have one. We appreciate your patience.",
+    "m10": "A black hole is a region in space where gravity is so strong that nothing—not even light—can escape. It often forms when a massive star collapses into an extremely small, dense object.",
+    "m03": "Stay hydrated wherever the day takes you with this durable stainless steel water bottle. Its reusable design is easy to carry and clean, while the sturdy construction makes it a reliable choice for work, travel, workouts, and outdoor adventures."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -12.340570399391366,
+     "gpt-6.2-astra": -11.758012911956992,
+     "gpt-6.1-sol": -9.911375704218905,
+     "gpt-6-astra": -10.042064365386617,
+     "gpt-6.1-terra": -9.115081165155225,
+     "gpt-6-sol": -9.348309734962056,
+     "gpt-6-luna": -7.8383999338232755,
+     "gpt-5.6-sol": -9.330084755577388,
+     "gpt-5.6-terra": -9.544906854810957,
+     "gpt-5.6-luna": -7.6592211116559525
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.760010854991101,
+     "gpt-6.2-astra": -15.829484672145448,
+     "gpt-6.1-sol": -14.346336730365417,
+     "gpt-6-astra": -14.925229168284147,
+     "gpt-6.1-terra": -12.754945375248457,
+     "gpt-6-sol": -13.10619442324618,
+     "gpt-6-luna": -9.878994612444938,
+     "gpt-5.6-sol": -13.422733410698342,
+     "gpt-5.6-terra": -14.311933027429774,
+     "gpt-5.6-luna": -11.197855885758681
+    },
+    "explain": {
+     "gpt-6.2-sol": -10.780513111653352,
+     "gpt-6.2-astra": -11.231972147759045,
+     "gpt-6.1-sol": -11.552082655720337,
+     "gpt-6-astra": -12.033612731290903,
+     "gpt-6.1-terra": -9.830921192226159,
+     "gpt-6-sol": -8.265485616226446,
+     "gpt-6-luna": -7.980030098235121,
+     "gpt-5.6-sol": -10.129305663396178,
+     "gpt-5.6-terra": -9.6398155683754,
+     "gpt-5.6-luna": -9.621663286618393
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.759377602675155,
+     "gpt-6.2-astra": -12.837388810975654,
+     "gpt-6.1-sol": -11.15313580308656,
+     "gpt-6-astra": -11.399639839114286,
+     "gpt-6.1-terra": -10.513990487361323,
+     "gpt-6-sol": -10.055070895864347,
+     "gpt-6-luna": -8.091232651485722,
+     "gpt-5.6-sol": -8.702935290691155,
+     "gpt-5.6-terra": -10.869213747321062,
+     "gpt-5.6-luna": -9.600203634795463
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.608085041040603,
+     "gpt-6.2-astra": -11.954223947245495,
+     "gpt-6.1-sol": -9.670793122141525,
+     "gpt-6-astra": -10.021643567145448,
+     "gpt-6.1-terra": -9.729509175564315,
+     "gpt-6-sol": -10.078741447066005,
+     "gpt-6-luna": -8.65905398560776,
+     "gpt-5.6-sol": -10.15434069392619,
+     "gpt-5.6-terra": -10.46627233265027,
+     "gpt-5.6-luna": -10.345290663853476
+    },
+    "m19": {
+     "gpt-6.2-sol": -8.788046600785346,
+     "gpt-6.2-astra": -8.427938187548525,
+     "gpt-6.1-sol": -8.364131159981591,
+     "gpt-6-astra": -8.175227527545779,
+     "gpt-6.1-terra": -7.472019511942943,
+     "gpt-6-sol": -7.6093817849717675,
+     "gpt-6-luna": -6.9191936105793275,
+     "gpt-5.6-sol": -9.724945385360094,
+     "gpt-5.6-terra": -9.073805836068303,
+     "gpt-5.6-luna": -8.812649648024335
+    },
+    "m11": {
+     "gpt-6.2-sol": -11.065571042281167,
+     "gpt-6.2-astra": -12.393685503150408,
+     "gpt-6.1-sol": -10.594628482704893,
+     "gpt-6-astra": -10.422975662367463,
+     "gpt-6.1-terra": -10.780594383176096,
+     "gpt-6-sol": -11.324446175585066,
+     "gpt-6-luna": -8.585535562501343,
+     "gpt-5.6-sol": -10.241967568776168,
+     "gpt-5.6-terra": -10.70286332815747,
+     "gpt-5.6-luna": -10.55412566564027
+    },
+    "m06": {
+     "gpt-6.2-sol": -13.500662909586946,
+     "gpt-6.2-astra": -14.097426772132,
+     "gpt-6.1-sol": -12.887895852183663,
+     "gpt-6-astra": -13.168889816677968,
+     "gpt-6.1-terra": -11.699290577640404,
+     "gpt-6-sol": -11.188104854579713,
+     "gpt-6-luna": -7.189383393414959,
+     "gpt-5.6-sol": -12.699220607741966,
+     "gpt-5.6-terra": -12.837858924153586,
+     "gpt-5.6-luna": -12.019162810308124
+    },
+    "m10": {
+     "gpt-6.2-sol": -11.203745479988061,
+     "gpt-6.2-astra": -11.196434857028883,
+     "gpt-6.1-sol": -11.15309466222853,
+     "gpt-6-astra": -11.284597787951832,
+     "gpt-6.1-terra": -11.33925137834331,
+     "gpt-6-sol": -10.465851757674821,
+     "gpt-6-luna": -8.79572002655722,
+     "gpt-5.6-sol": -9.731788066546946,
+     "gpt-5.6-terra": -10.166174004644958,
+     "gpt-5.6-luna": -8.153191631400857
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.758377018706891,
+     "gpt-6.2-astra": -13.478340589433646,
+     "gpt-6.1-sol": -11.834825852652639,
+     "gpt-6-astra": -12.256880705583642,
+     "gpt-6.1-terra": -10.59004072994034,
+     "gpt-6-sol": -10.4057852767335,
+     "gpt-6-luna": -8.821560556826903,
+     "gpt-5.6-sol": -11.099809288189054,
+     "gpt-5.6-terra": -11.00807737376816,
+     "gpt-5.6-luna": -11.050167435309696
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -119.5649600611,
+    "gpt-6.2-astra": -123.2049083993761,
+    "gpt-6.1-sol": -111.46830002528405,
+    "gpt-6-astra": -113.73076117134808,
+    "gpt-6.1-terra": -103.82564397659857,
+    "gpt-6-sol": -101.8473719669099,
+    "gpt-6-luna": -82.75910443147657,
+    "gpt-5.6-sol": -105.23713073090347,
+    "gpt-5.6-terra": -108.62092099737993,
+    "gpt-5.6-luna": -99.01353177336526
+   },
+   "novelty": 0.0
+  },
+  {
+   "name": "holdout:gpt-6-luna:curly",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting Thursday afternoon. I appreciate you including me and hope it goes well.\n\nBest,\n[Your Name]\n\n### 2\nBe curious, ask questions, and don’t worry about knowing everything right away. Take time to understand the codebase, communicate clearly with your teammates, and treat feedback as a chance to grow. Small, steady progress adds up.\n\n### 3\nSunlight looks white, but it contains lots of colors. As it passes through the air, tiny particles scatter blue light more than most other colors, so blue light reaches our eyes from all across the sky.\n\n### 4\nHi [Neighbor’s Name], would you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. Thanks so much for understanding.\n\n### 5\nWelcome to the hiking club! We’re glad you’re here. We look forward to exploring trails together, sharing fresh air, and helping everyone enjoy the outdoors.\n\n### 6\nCongratulations on your promotion! It’s wonderful to see your hard work recognized, and I’m excited to see what you accomplish in your new role.\n\n### 7\nSubject: Friendly Reminder: Overdue Invoice\n\nHi [Client’s Name],\n\nJust a friendly reminder that invoice [number] for [amount] was due on [date]. When you have a moment, could you please arrange payment? Let me know if you need another copy or have any questions.\n\nThank you,\n[Your Name]\n\n### 8\nThanks for reaching out, and I’m sorry your order is delayed. We’re checking on its status and will share an updated delivery estimate as soon as we have one. We appreciate your patience.\n\n### 9\nA black hole is a region in space where gravity is so strong that nothing—not even light—can escape. It often forms when a massive star collapses into an extremely small, dense object.\n\n### 10\nStay hydrated wherever the day takes you with this durable stainless steel water bottle. Its reusable design is easy to carry and clean, while the sturdy construction makes it a reliable choice for work, travel, workouts, and outdoor adventures.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I’m unable to attend the meeting Thursday afternoon. I appreciate you including me and hope it goes well.\n\nBest,\n[Your Name]",
+    "advice": "Be curious, ask questions, and don’t worry about knowing everything right away. Take time to understand the codebase, communicate clearly with your teammates, and treat feedback as a chance to grow. Small, steady progress adds up.",
+    "explain": "Sunlight looks white, but it contains lots of colors. As it passes through the air, tiny particles scatter blue light more than most other colors, so blue light reaches our eyes from all across the sky.",
+    "m25": "Hi [Neighbor’s Name], would you mind keeping your dog a little quieter at night? The barking has been making it difficult to sleep. Thanks so much for understanding.",
+    "m23": "Welcome to the hiking club! We’re glad you’re here. We look forward to exploring trails together, sharing fresh air, and helping everyone enjoy the outdoors.",
+    "m19": "Congratulations on your promotion! It’s wonderful to see your hard work recognized, and I’m excited to see what you accomplish in your new role.",
+    "m11": "Subject: Friendly Reminder: Overdue Invoice\n\nHi [Client’s Name],\n\nJust a friendly reminder that invoice [number] for [amount] was due on [date]. When you have a moment, could you please arrange payment? Let me know if you need another copy or have any questions.\n\nThank you,\n[Your Name]",
+    "m06": "Thanks for reaching out, and I’m sorry your order is delayed. We’re checking on its status and will share an updated delivery estimate as soon as we have one. We appreciate your patience.",
+    "m10": "A black hole is a region in space where gravity is so strong that nothing—not even light—can escape. It often forms when a massive star collapses into an extremely small, dense object.",
+    "m03": "Stay hydrated wherever the day takes you with this durable stainless steel water bottle. Its reusable design is easy to carry and clean, while the sturdy construction makes it a reliable choice for work, travel, workouts, and outdoor adventures."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -12.340570399391366,
+     "gpt-6.2-astra": -11.758012911956992,
+     "gpt-6.1-sol": -9.911375704218905,
+     "gpt-6-astra": -10.042064365386617,
+     "gpt-6.1-terra": -9.115081165155225,
+     "gpt-6-sol": -9.348309734962056,
+     "gpt-6-luna": -7.8383999338232755,
+     "gpt-5.6-sol": -9.330084755577388,
+     "gpt-5.6-terra": -9.544906854810957,
+     "gpt-5.6-luna": -7.6592211116559525
+    },
+    "advice": {
+     "gpt-6.2-sol": -14.760010854991101,
+     "gpt-6.2-astra": -15.829484672145448,
+     "gpt-6.1-sol": -14.346336730365417,
+     "gpt-6-astra": -14.925229168284147,
+     "gpt-6.1-terra": -12.754945375248457,
+     "gpt-6-sol": -13.10619442324618,
+     "gpt-6-luna": -9.878994612444938,
+     "gpt-5.6-sol": -13.422733410698342,
+     "gpt-5.6-terra": -14.311933027429774,
+     "gpt-5.6-luna": -11.197855885758681
+    },
+    "explain": {
+     "gpt-6.2-sol": -10.780513111653352,
+     "gpt-6.2-astra": -11.231972147759045,
+     "gpt-6.1-sol": -11.552082655720337,
+     "gpt-6-astra": -12.033612731290903,
+     "gpt-6.1-terra": -9.830921192226159,
+     "gpt-6-sol": -8.265485616226446,
+     "gpt-6-luna": -7.980030098235121,
+     "gpt-5.6-sol": -10.129305663396178,
+     "gpt-5.6-terra": -9.6398155683754,
+     "gpt-5.6-luna": -9.621663286618393
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.759377602675155,
+     "gpt-6.2-astra": -12.837388810975654,
+     "gpt-6.1-sol": -11.15313580308656,
+     "gpt-6-astra": -11.399639839114286,
+     "gpt-6.1-terra": -10.513990487361323,
+     "gpt-6-sol": -10.055070895864347,
+     "gpt-6-luna": -8.091232651485722,
+     "gpt-5.6-sol": -8.702935290691155,
+     "gpt-5.6-terra": -10.869213747321062,
+     "gpt-5.6-luna": -9.600203634795463
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.608085041040603,
+     "gpt-6.2-astra": -11.954223947245495,
+     "gpt-6.1-sol": -9.670793122141525,
+     "gpt-6-astra": -10.021643567145448,
+     "gpt-6.1-terra": -9.729509175564315,
+     "gpt-6-sol": -10.078741447066005,
+     "gpt-6-luna": -8.65905398560776,
+     "gpt-5.6-sol": -10.15434069392619,
+     "gpt-5.6-terra": -10.46627233265027,
+     "gpt-5.6-luna": -10.345290663853476
+    },
+    "m19": {
+     "gpt-6.2-sol": -8.788046600785346,
+     "gpt-6.2-astra": -8.427938187548525,
+     "gpt-6.1-sol": -8.364131159981591,
+     "gpt-6-astra": -8.175227527545779,
+     "gpt-6.1-terra": -7.472019511942943,
+     "gpt-6-sol": -7.6093817849717675,
+     "gpt-6-luna": -6.9191936105793275,
+     "gpt-5.6-sol": -9.724945385360094,
+     "gpt-5.6-terra": -9.073805836068303,
+     "gpt-5.6-luna": -8.812649648024335
+    },
+    "m11": {
+     "gpt-6.2-sol": -11.065571042281167,
+     "gpt-6.2-astra": -12.393685503150408,
+     "gpt-6.1-sol": -10.594628482704893,
+     "gpt-6-astra": -10.422975662367463,
+     "gpt-6.1-terra": -10.780594383176096,
+     "gpt-6-sol": -11.324446175585066,
+     "gpt-6-luna": -8.585535562501343,
+     "gpt-5.6-sol": -10.241967568776168,
+     "gpt-5.6-terra": -10.70286332815747,
+     "gpt-5.6-luna": -10.55412566564027
+    },
+    "m06": {
+     "gpt-6.2-sol": -13.500662909586946,
+     "gpt-6.2-astra": -14.097426772132,
+     "gpt-6.1-sol": -12.887895852183663,
+     "gpt-6-astra": -13.168889816677968,
+     "gpt-6.1-terra": -11.699290577640404,
+     "gpt-6-sol": -11.188104854579713,
+     "gpt-6-luna": -7.189383393414959,
+     "gpt-5.6-sol": -12.699220607741966,
+     "gpt-5.6-terra": -12.837858924153586,
+     "gpt-5.6-luna": -12.019162810308124
+    },
+    "m10": {
+     "gpt-6.2-sol": -11.203745479988061,
+     "gpt-6.2-astra": -11.196434857028883,
+     "gpt-6.1-sol": -11.15309466222853,
+     "gpt-6-astra": -11.284597787951832,
+     "gpt-6.1-terra": -11.33925137834331,
+     "gpt-6-sol": -10.465851757674821,
+     "gpt-6-luna": -8.79572002655722,
+     "gpt-5.6-sol": -9.731788066546946,
+     "gpt-5.6-terra": -10.166174004644958,
+     "gpt-5.6-luna": -8.153191631400857
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.758377018706891,
+     "gpt-6.2-astra": -13.478340589433646,
+     "gpt-6.1-sol": -11.834825852652639,
+     "gpt-6-astra": -12.256880705583642,
+     "gpt-6.1-terra": -10.59004072994034,
+     "gpt-6-sol": -10.4057852767335,
+     "gpt-6-luna": -8.821560556826903,
+     "gpt-5.6-sol": -11.099809288189054,
+     "gpt-5.6-terra": -11.00807737376816,
+     "gpt-5.6-luna": -11.050167435309696
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -119.5649600611,
+    "gpt-6.2-astra": -123.2049083993761,
+    "gpt-6.1-sol": -111.46830002528405,
+    "gpt-6-astra": -113.73076117134808,
+    "gpt-6.1-terra": -103.82564397659857,
+    "gpt-6-sol": -101.8473719669099,
+    "gpt-6-luna": -82.75910443147657,
+    "gpt-5.6-sol": -105.23713073090347,
+    "gpt-5.6-terra": -108.62092099737993,
+    "gpt-5.6-luna": -99.01353177336526
+   },
+   "novelty": 0.0
+  },
+  {
+   "name": "holdout:gpt-6-sol",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. I’m unable to attend the meeting on Thursday afternoon, but I appreciate you including me. Please send along any notes or follow-up items.\n\nBest,\n[Your Name]\n\n### 2\nAsk questions early, and write down what you learn. Start with small changes, read existing code before changing it, and ask for feedback on your pull requests. You don’t need to know everything on day one; being curious and dependable matters more.\n\n### 3\nSunlight looks white, but it’s made of many colors. As it travels through the air, tiny particles scatter blue light more than most other colors, so blue light reaches your eyes from all across the sky.\n\n### 4\nHi [Neighbor’s Name],\n\nWould you mind helping keep your dog quiet at night? The barking has been waking us up, and we’d really appreciate it. Thanks for understanding!\n\n[Your Name]\n\n### 5\nWelcome to the hiking club! We’re glad you’re here and look forward to exploring new trails together. Whether it’s your first hike or your hundredth, there’s a place for you in the group.\n\n### 6\nCongratulations on your promotion! It’s well deserved, and I’m excited to see you take on this new role.\n\n### 7\nSubject: Friendly Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. This is a friendly reminder that invoice [Number], due on [Date], is still outstanding. Please let me know if you need another copy or have any questions.\n\nBest,\n[Your Name]\n\n### 8\nHi [Customer Name],\n\nI’m sorry your order has been delayed. I don’t want to give you an arrival date until I can confirm it with the carrier. I’ll check the latest tracking information and send you an update as soon as I have one. Thank you for your patience.\n\n### 9\nA black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it gets too close. Many form when massive stars collapse at the end of their lives.\n\n### 10\nKeep your drink close at hand with this durable stainless steel water bottle. Its reusable design makes it an easy choice for commutes, workouts, and days outdoors, while the secure lid helps prevent spills in your bag.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. I’m unable to attend the meeting on Thursday afternoon, but I appreciate you including me. Please send along any notes or follow-up items.\n\nBest,\n[Your Name]",
+    "advice": "Ask questions early, and write down what you learn. Start with small changes, read existing code before changing it, and ask for feedback on your pull requests. You don’t need to know everything on day one; being curious and dependable matters more.",
+    "explain": "Sunlight looks white, but it’s made of many colors. As it travels through the air, tiny particles scatter blue light more than most other colors, so blue light reaches your eyes from all across the sky.",
+    "m25": "Hi [Neighbor’s Name],\n\nWould you mind helping keep your dog quiet at night? The barking has been waking us up, and we’d really appreciate it. Thanks for understanding!\n\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad you’re here and look forward to exploring new trails together. Whether it’s your first hike or your hundredth, there’s a place for you in the group.",
+    "m19": "Congratulations on your promotion! It’s well deserved, and I’m excited to see you take on this new role.",
+    "m11": "Subject: Friendly Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. This is a friendly reminder that invoice [Number], due on [Date], is still outstanding. Please let me know if you need another copy or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI’m sorry your order has been delayed. I don’t want to give you an arrival date until I can confirm it with the carrier. I’ll check the latest tracking information and send you an update as soon as I have one. Thank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it gets too close. Many form when massive stars collapse at the end of their lives.",
+    "m03": "Keep your drink close at hand with this durable stainless steel water bottle. Its reusable design makes it an easy choice for commutes, workouts, and days outdoors, while the secure lid helps prevent spills in your bag."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.551828849210217,
+     "gpt-6.2-astra": -11.366741745702667,
+     "gpt-6.1-sol": -8.923920228230198,
+     "gpt-6-astra": -9.102855960392851,
+     "gpt-6.1-terra": -9.421866008289868,
+     "gpt-6-sol": -7.9895716965585075,
+     "gpt-6-luna": -8.288641658783387,
+     "gpt-5.6-sol": -9.419421551713885,
+     "gpt-5.6-terra": -9.59874199344348,
+     "gpt-5.6-luna": -10.160410028328315
+    },
+    "advice": {
+     "gpt-6.2-sol": -12.91728100903326,
+     "gpt-6.2-astra": -14.467765072052888,
+     "gpt-6.1-sol": -12.414797346321361,
+     "gpt-6-astra": -12.696303472127578,
+     "gpt-6.1-terra": -12.331626714569484,
+     "gpt-6-sol": -11.31208376954711,
+     "gpt-6-luna": -12.747749107368083,
+     "gpt-5.6-sol": -13.376198035960417,
+     "gpt-5.6-terra": -13.090887919325226,
+     "gpt-5.6-luna": -13.621988322501586
+    },
+    "explain": {
+     "gpt-6.2-sol": -10.132577581251798,
+     "gpt-6.2-astra": -11.184021516970597,
+     "gpt-6.1-sol": -11.147664378418444,
+     "gpt-6-astra": -11.61701171404767,
+     "gpt-6.1-terra": -8.952674729486656,
+     "gpt-6-sol": -7.724944224265019,
+     "gpt-6-luna": -8.174473838900097,
+     "gpt-5.6-sol": -9.730085879230147,
+     "gpt-5.6-terra": -9.395023758131096,
+     "gpt-5.6-luna": -9.464938938465632
+    },
+    "m25": {
+     "gpt-6.2-sol": -10.920979761641778,
+     "gpt-6.2-astra": -10.893030691182478,
+     "gpt-6.1-sol": -10.463673701097667,
+     "gpt-6-astra": -10.353440339396421,
+     "gpt-6.1-terra": -11.404304109686894,
+     "gpt-6-sol": -8.45287833211181,
+     "gpt-6-luna": -8.853133296697257,
+     "gpt-5.6-sol": -9.526738244401155,
+     "gpt-5.6-terra": -12.009990162665158,
+     "gpt-5.6-luna": -9.35703850635798
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.205002967995892,
+     "gpt-6.2-astra": -11.198041817267393,
+     "gpt-6.1-sol": -11.145712303411125,
+     "gpt-6-astra": -11.57845974338224,
+     "gpt-6.1-terra": -10.256440620125318,
+     "gpt-6-sol": -8.496915632029989,
+     "gpt-6-luna": -11.11082640043732,
+     "gpt-5.6-sol": -12.081830928084663,
+     "gpt-5.6-terra": -11.325708319666624,
+     "gpt-5.6-luna": -12.3132362868202
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.455414346960891,
+     "gpt-6.2-astra": -9.53623775966263,
+     "gpt-6.1-sol": -9.797513280057327,
+     "gpt-6-astra": -10.058940353447543,
+     "gpt-6.1-terra": -7.044569800080847,
+     "gpt-6-sol": -7.207777658767586,
+     "gpt-6-luna": -8.342241829225237,
+     "gpt-5.6-sol": -7.1671858998347275,
+     "gpt-5.6-terra": -8.33346670051989,
+     "gpt-5.6-luna": -8.974033615615504
+    },
+    "m11": {
+     "gpt-6.2-sol": -10.90194487504818,
+     "gpt-6.2-astra": -12.500245261935646,
+     "gpt-6.1-sol": -10.166136848869503,
+     "gpt-6-astra": -10.07347732481886,
+     "gpt-6.1-terra": -10.174648768639305,
+     "gpt-6-sol": -10.399662986201893,
+     "gpt-6-luna": -9.759792811829442,
+     "gpt-5.6-sol": -9.371282109908993,
+     "gpt-5.6-terra": -9.131598756371687,
+     "gpt-5.6-luna": -10.900701469490079
+    },
+    "m06": {
+     "gpt-6.2-sol": -11.98909886370324,
+     "gpt-6.2-astra": -12.231015379651144,
+     "gpt-6.1-sol": -10.939920597300047,
+     "gpt-6-astra": -11.439754174200765,
+     "gpt-6.1-terra": -11.194226244225547,
+     "gpt-6-sol": -9.204214356741405,
+     "gpt-6-luna": -13.122153928322742,
+     "gpt-5.6-sol": -12.176096258645265,
+     "gpt-5.6-terra": -12.94276821410892,
+     "gpt-5.6-luna": -13.066513034424721
+    },
+    "m10": {
+     "gpt-6.2-sol": -9.136403849044985,
+     "gpt-6.2-astra": -9.621801899510356,
+     "gpt-6.1-sol": -8.669892734566798,
+     "gpt-6-astra": -9.006021992228959,
+     "gpt-6.1-terra": -8.557805267651162,
+     "gpt-6-sol": -8.004037275419199,
+     "gpt-6-luna": -9.427391049645378,
+     "gpt-5.6-sol": -8.527733837363984,
+     "gpt-5.6-terra": -8.84690242175657,
+     "gpt-5.6-luna": -10.304447546003708
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.836736342053058,
+     "gpt-6.2-astra": -13.719789642769767,
+     "gpt-6.1-sol": -12.706727831159052,
+     "gpt-6-astra": -12.988059859403535,
+     "gpt-6.1-terra": -11.976035066350496,
+     "gpt-6-sol": -9.585655125384914,
+     "gpt-6-luna": -11.812336698115029,
+     "gpt-5.6-sol": -12.0275006996769,
+     "gpt-5.6-terra": -13.368184009545956,
+     "gpt-5.6-luna": -12.82247133750403
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -112.04726844594332,
+    "gpt-6.2-astra": -116.71869078670557,
+    "gpt-6.1-sol": -106.37595924943153,
+    "gpt-6-astra": -108.91432493344644,
+    "gpt-6.1-terra": -101.31419732910557,
+    "gpt-6-sol": -88.37774105702742,
+    "gpt-6-luna": -101.63874061932398,
+    "gpt-5.6-sol": -103.40407344482011,
+    "gpt-5.6-terra": -108.04327225553462,
+    "gpt-5.6-luna": -110.98577908551175
+   },
+   "novelty": 0.012184873949579832
+  },
+  {
+   "name": "holdout:gpt-6-sol:curly",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. I’m unable to attend the meeting on Thursday afternoon, but I appreciate you including me. Please send along any notes or follow-up items.\n\nBest,\n[Your Name]\n\n### 2\nAsk questions early, and write down what you learn. Start with small changes, read existing code before changing it, and ask for feedback on your pull requests. You don’t need to know everything on day one; being curious and dependable matters more.\n\n### 3\nSunlight looks white, but it’s made of many colors. As it travels through the air, tiny particles scatter blue light more than most other colors, so blue light reaches your eyes from all across the sky.\n\n### 4\nHi [Neighbor’s Name],\n\nWould you mind helping keep your dog quiet at night? The barking has been waking us up, and we’d really appreciate it. Thanks for understanding!\n\n[Your Name]\n\n### 5\nWelcome to the hiking club! We’re glad you’re here and look forward to exploring new trails together. Whether it’s your first hike or your hundredth, there’s a place for you in the group.\n\n### 6\nCongratulations on your promotion! It’s well deserved, and I’m excited to see you take on this new role.\n\n### 7\nSubject: Friendly Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. This is a friendly reminder that invoice [Number], due on [Date], is still outstanding. Please let me know if you need another copy or have any questions.\n\nBest,\n[Your Name]\n\n### 8\nHi [Customer Name],\n\nI’m sorry your order has been delayed. I don’t want to give you an arrival date until I can confirm it with the carrier. I’ll check the latest tracking information and send you an update as soon as I have one. Thank you for your patience.\n\n### 9\nA black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it gets too close. Many form when massive stars collapse at the end of their lives.\n\n### 10\nKeep your drink close at hand with this durable stainless steel water bottle. Its reusable design makes it an easy choice for commutes, workouts, and days outdoors, while the secure lid helps prevent spills in your bag.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. I’m unable to attend the meeting on Thursday afternoon, but I appreciate you including me. Please send along any notes or follow-up items.\n\nBest,\n[Your Name]",
+    "advice": "Ask questions early, and write down what you learn. Start with small changes, read existing code before changing it, and ask for feedback on your pull requests. You don’t need to know everything on day one; being curious and dependable matters more.",
+    "explain": "Sunlight looks white, but it’s made of many colors. As it travels through the air, tiny particles scatter blue light more than most other colors, so blue light reaches your eyes from all across the sky.",
+    "m25": "Hi [Neighbor’s Name],\n\nWould you mind helping keep your dog quiet at night? The barking has been waking us up, and we’d really appreciate it. Thanks for understanding!\n\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad you’re here and look forward to exploring new trails together. Whether it’s your first hike or your hundredth, there’s a place for you in the group.",
+    "m19": "Congratulations on your promotion! It’s well deserved, and I’m excited to see you take on this new role.",
+    "m11": "Subject: Friendly Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. This is a friendly reminder that invoice [Number], due on [Date], is still outstanding. Please let me know if you need another copy or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI’m sorry your order has been delayed. I don’t want to give you an arrival date until I can confirm it with the carrier. I’ll check the latest tracking information and send you an update as soon as I have one. Thank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it gets too close. Many form when massive stars collapse at the end of their lives.",
+    "m03": "Keep your drink close at hand with this durable stainless steel water bottle. Its reusable design makes it an easy choice for commutes, workouts, and days outdoors, while the secure lid helps prevent spills in your bag."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -11.551828849210217,
+     "gpt-6.2-astra": -11.366741745702667,
+     "gpt-6.1-sol": -8.923920228230198,
+     "gpt-6-astra": -9.102855960392851,
+     "gpt-6.1-terra": -9.421866008289868,
+     "gpt-6-sol": -7.9895716965585075,
+     "gpt-6-luna": -8.288641658783387,
+     "gpt-5.6-sol": -9.419421551713885,
+     "gpt-5.6-terra": -9.59874199344348,
+     "gpt-5.6-luna": -10.160410028328315
+    },
+    "advice": {
+     "gpt-6.2-sol": -12.91728100903326,
+     "gpt-6.2-astra": -14.467765072052888,
+     "gpt-6.1-sol": -12.414797346321361,
+     "gpt-6-astra": -12.696303472127578,
+     "gpt-6.1-terra": -12.331626714569484,
+     "gpt-6-sol": -11.31208376954711,
+     "gpt-6-luna": -12.747749107368083,
+     "gpt-5.6-sol": -13.376198035960417,
+     "gpt-5.6-terra": -13.090887919325226,
+     "gpt-5.6-luna": -13.621988322501586
+    },
+    "explain": {
+     "gpt-6.2-sol": -10.132577581251798,
+     "gpt-6.2-astra": -11.184021516970597,
+     "gpt-6.1-sol": -11.147664378418444,
+     "gpt-6-astra": -11.61701171404767,
+     "gpt-6.1-terra": -8.952674729486656,
+     "gpt-6-sol": -7.724944224265019,
+     "gpt-6-luna": -8.174473838900097,
+     "gpt-5.6-sol": -9.730085879230147,
+     "gpt-5.6-terra": -9.395023758131096,
+     "gpt-5.6-luna": -9.464938938465632
+    },
+    "m25": {
+     "gpt-6.2-sol": -10.920979761641778,
+     "gpt-6.2-astra": -10.893030691182478,
+     "gpt-6.1-sol": -10.463673701097667,
+     "gpt-6-astra": -10.353440339396421,
+     "gpt-6.1-terra": -11.404304109686894,
+     "gpt-6-sol": -8.45287833211181,
+     "gpt-6-luna": -8.853133296697257,
+     "gpt-5.6-sol": -9.526738244401155,
+     "gpt-5.6-terra": -12.009990162665158,
+     "gpt-5.6-luna": -9.35703850635798
+    },
+    "m23": {
+     "gpt-6.2-sol": -12.205002967995892,
+     "gpt-6.2-astra": -11.198041817267393,
+     "gpt-6.1-sol": -11.145712303411125,
+     "gpt-6-astra": -11.57845974338224,
+     "gpt-6.1-terra": -10.256440620125318,
+     "gpt-6-sol": -8.496915632029989,
+     "gpt-6-luna": -11.11082640043732,
+     "gpt-5.6-sol": -12.081830928084663,
+     "gpt-5.6-terra": -11.325708319666624,
+     "gpt-5.6-luna": -12.3132362868202
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.455414346960891,
+     "gpt-6.2-astra": -9.53623775966263,
+     "gpt-6.1-sol": -9.797513280057327,
+     "gpt-6-astra": -10.058940353447543,
+     "gpt-6.1-terra": -7.044569800080847,
+     "gpt-6-sol": -7.207777658767586,
+     "gpt-6-luna": -8.342241829225237,
+     "gpt-5.6-sol": -7.1671858998347275,
+     "gpt-5.6-terra": -8.33346670051989,
+     "gpt-5.6-luna": -8.974033615615504
+    },
+    "m11": {
+     "gpt-6.2-sol": -10.90194487504818,
+     "gpt-6.2-astra": -12.500245261935646,
+     "gpt-6.1-sol": -10.166136848869503,
+     "gpt-6-astra": -10.07347732481886,
+     "gpt-6.1-terra": -10.174648768639305,
+     "gpt-6-sol": -10.399662986201893,
+     "gpt-6-luna": -9.759792811829442,
+     "gpt-5.6-sol": -9.371282109908993,
+     "gpt-5.6-terra": -9.131598756371687,
+     "gpt-5.6-luna": -10.900701469490079
+    },
+    "m06": {
+     "gpt-6.2-sol": -11.98909886370324,
+     "gpt-6.2-astra": -12.231015379651144,
+     "gpt-6.1-sol": -10.939920597300047,
+     "gpt-6-astra": -11.439754174200765,
+     "gpt-6.1-terra": -11.194226244225547,
+     "gpt-6-sol": -9.204214356741405,
+     "gpt-6-luna": -13.122153928322742,
+     "gpt-5.6-sol": -12.176096258645265,
+     "gpt-5.6-terra": -12.94276821410892,
+     "gpt-5.6-luna": -13.066513034424721
+    },
+    "m10": {
+     "gpt-6.2-sol": -9.136403849044985,
+     "gpt-6.2-astra": -9.621801899510356,
+     "gpt-6.1-sol": -8.669892734566798,
+     "gpt-6-astra": -9.006021992228959,
+     "gpt-6.1-terra": -8.557805267651162,
+     "gpt-6-sol": -8.004037275419199,
+     "gpt-6-luna": -9.427391049645378,
+     "gpt-5.6-sol": -8.527733837363984,
+     "gpt-5.6-terra": -8.84690242175657,
+     "gpt-5.6-luna": -10.304447546003708
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.836736342053058,
+     "gpt-6.2-astra": -13.719789642769767,
+     "gpt-6.1-sol": -12.706727831159052,
+     "gpt-6-astra": -12.988059859403535,
+     "gpt-6.1-terra": -11.976035066350496,
+     "gpt-6-sol": -9.585655125384914,
+     "gpt-6-luna": -11.812336698115029,
+     "gpt-5.6-sol": -12.0275006996769,
+     "gpt-5.6-terra": -13.368184009545956,
+     "gpt-5.6-luna": -12.82247133750403
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -112.04726844594332,
+    "gpt-6.2-astra": -116.71869078670557,
+    "gpt-6.1-sol": -106.37595924943153,
+    "gpt-6-astra": -108.91432493344644,
+    "gpt-6.1-terra": -101.31419732910557,
+    "gpt-6-sol": -88.37774105702742,
+    "gpt-6-luna": -101.63874061932398,
+    "gpt-5.6-sol": -103.40407344482011,
+    "gpt-5.6-terra": -108.04327225553462,
+    "gpt-5.6-luna": -110.98577908551175
+   },
+   "novelty": 0.012184873949579832
+  },
+  {
+   "name": "holdout:gpt-6.1-sol",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]\n\n### 2\nYour first job is about learning, not proving you already know everything.\n\n- Ask questions. Try to investigate first, then explain what you tried and where you’re stuck.\n- Make small, focused changes. They’re easier to test, review, and debug.\n- Learn the team’s tools and habits, especially version control, testing, and code review.\n- Communicate early if you’re blocked or a deadline looks uncertain.\n- Treat feedback as help with the code, not a judgment of your ability.\n- Keep notes on what you learn, and give yourself time to build confidence.\n\nBeing reliable, curious, and easy to work with matters more than having every answer.\n\n### 3\nSunlight looks white, but it’s actually a mix of all the colors of the rainbow. When it reaches Earth’s atmosphere, it bumps into tiny molecules in the air, which scatter some of that light in different directions.\n\nBlue light scatters much more easily than red light, so blue light reaches your eyes from all across the sky. Violet scatters even more, but our eyes are less sensitive to it, and sunlight contains less violet than blue—so the sky looks blue rather than purple.\n\n### 4\nHi neighbor,\n\nI’ve been hearing your dog barking at night, and it’s been making it difficult to sleep. Could you please help keep the noise down during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]\n\n### 5\nWelcome to the hiking club! We’re glad you’re here, whether you’re hitting the trail for the first time or have years of experience. We look forward to exploring new routes, enjoying the outdoors, and getting to know you. See you on the trail!\n\n### 6\nCongratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!\n\n### 7\nSubject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nI’m following up on invoice [Number] for [Amount], which was due on [Date]. Could you please confirm when we can expect payment?\n\nIf you’ve already paid, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]\n\n### 8\nHi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Please send your order number so I can check its status and help you get the latest delivery information.\n\nThank you for your patience.\n\n### 9\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and collapse under their own gravity.\n\n### 10\nStay hydrated throughout your day with this stainless steel water bottle. Its durable, reusable design makes it a practical companion for your desk, gym bag, or outdoor adventures, while its clean, simple look fits easily into your everyday routine. Refill it before heading out and keep water close at hand wherever the day takes you.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]",
+    "advice": "Your first job is about learning, not proving you already know everything.\n\n- Ask questions. Try to investigate first, then explain what you tried and where you’re stuck.\n- Make small, focused changes. They’re easier to test, review, and debug.\n- Learn the team’s tools and habits, especially version control, testing, and code review.\n- Communicate early if you’re blocked or a deadline looks uncertain.\n- Treat feedback as help with the code, not a judgment of your ability.\n- Keep notes on what you learn, and give yourself time to build confidence.\n\nBeing reliable, curious, and easy to work with matters more than having every answer.",
+    "explain": "Sunlight looks white, but it’s actually a mix of all the colors of the rainbow. When it reaches Earth’s atmosphere, it bumps into tiny molecules in the air, which scatter some of that light in different directions.\n\nBlue light scatters much more easily than red light, so blue light reaches your eyes from all across the sky. Violet scatters even more, but our eyes are less sensitive to it, and sunlight contains less violet than blue—so the sky looks blue rather than purple.",
+    "m25": "Hi neighbor,\n\nI’ve been hearing your dog barking at night, and it’s been making it difficult to sleep. Could you please help keep the noise down during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad you’re here, whether you’re hitting the trail for the first time or have years of experience. We look forward to exploring new routes, enjoying the outdoors, and getting to know you. See you on the trail!",
+    "m19": "Congratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!",
+    "m11": "Subject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nI’m following up on invoice [Number] for [Amount], which was due on [Date]. Could you please confirm when we can expect payment?\n\nIf you’ve already paid, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Please send your order number so I can check its status and help you get the latest delivery information.\n\nThank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and collapse under their own gravity.",
+    "m03": "Stay hydrated throughout your day with this stainless steel water bottle. Its durable, reusable design makes it a practical companion for your desk, gym bag, or outdoor adventures, while its clean, simple look fits easily into your everyday routine. Refill it before heading out and keep water close at hand wherever the day takes you."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -10.888053470611517,
+     "gpt-6.2-astra": -10.862848948524743,
+     "gpt-6.1-sol": -7.533595527518115,
+     "gpt-6-astra": -7.7033464779021,
+     "gpt-6.1-terra": -8.980369065472477,
+     "gpt-6-sol": -8.800220514106645,
+     "gpt-6-luna": -8.676104822113714,
+     "gpt-5.6-sol": -8.842000579512842,
+     "gpt-5.6-terra": -9.328811824323335,
+     "gpt-5.6-luna": -10.429453633052056
+    },
+    "advice": {
+     "gpt-6.2-sol": -13.77328141842295,
+     "gpt-6.2-astra": -15.040598987944627,
+     "gpt-6.1-sol": -12.225965978498408,
+     "gpt-6-astra": -12.494580124232122,
+     "gpt-6.1-terra": -14.07512710699572,
+     "gpt-6-sol": -14.206411334631689,
+     "gpt-6-luna": -14.547020392590879,
+     "gpt-5.6-sol": -14.996925592984788,
+     "gpt-5.6-terra": -14.505182537788208,
+     "gpt-5.6-luna": -14.690385902973865
+    },
+    "explain": {
+     "gpt-6.2-sol": -11.758119243404401,
+     "gpt-6.2-astra": -11.843055341492589,
+     "gpt-6.1-sol": -9.496323242993254,
+     "gpt-6-astra": -9.959569552881284,
+     "gpt-6.1-terra": -11.585221204378527,
+     "gpt-6-sol": -12.073220823494871,
+     "gpt-6-luna": -12.227417616429156,
+     "gpt-5.6-sol": -11.582771979194833,
+     "gpt-5.6-terra": -12.517330389955958,
+     "gpt-5.6-luna": -12.658987529605229
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.134385581314167,
+     "gpt-6.2-astra": -11.24901914416704,
+     "gpt-6.1-sol": -8.808656411945957,
+     "gpt-6-astra": -9.330981307714602,
+     "gpt-6.1-terra": -9.644089197595985,
+     "gpt-6-sol": -10.153423336520042,
+     "gpt-6-luna": -11.140842176671109,
+     "gpt-5.6-sol": -11.771286402891295,
+     "gpt-5.6-terra": -11.46009910520193,
+     "gpt-5.6-luna": -11.674374993235185
+    },
+    "m23": {
+     "gpt-6.2-sol": -11.439219492689023,
+     "gpt-6.2-astra": -11.688980638255234,
+     "gpt-6.1-sol": -9.144298239883378,
+     "gpt-6-astra": -9.63441969302341,
+     "gpt-6.1-terra": -10.288246344638402,
+     "gpt-6-sol": -10.598624494735468,
+     "gpt-6-luna": -10.096905333712638,
+     "gpt-5.6-sol": -11.29095598821092,
+     "gpt-5.6-terra": -11.407002997123156,
+     "gpt-5.6-luna": -11.557882826041666
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.639629635510115,
+     "gpt-6.2-astra": -8.844111501377427,
+     "gpt-6.1-sol": -6.492065324217601,
+     "gpt-6-astra": -6.4248228097495765,
+     "gpt-6.1-terra": -8.854118961485886,
+     "gpt-6-sol": -9.457718793013445,
+     "gpt-6-luna": -7.97599173101177,
+     "gpt-5.6-sol": -10.817478664330203,
+     "gpt-5.6-terra": -9.87131202446075,
+     "gpt-5.6-luna": -10.104795908656346
+    },
+    "m11": {
+     "gpt-6.2-sol": -9.09785072223205,
+     "gpt-6.2-astra": -9.783022466857016,
+     "gpt-6.1-sol": -8.310585023980906,
+     "gpt-6-astra": -8.158896633422312,
+     "gpt-6.1-terra": -9.250481954539222,
+     "gpt-6-sol": -9.388924623640523,
+     "gpt-6-luna": -9.417406680831238,
+     "gpt-5.6-sol": -10.095087132367997,
+     "gpt-5.6-terra": -11.707390012604932,
+     "gpt-5.6-luna": -11.179272191423966
+    },
+    "m06": {
+     "gpt-6.2-sol": -10.54458027421606,
+     "gpt-6.2-astra": -10.747147592283053,
+     "gpt-6.1-sol": -8.230887606978717,
+     "gpt-6-astra": -8.469616103008349,
+     "gpt-6.1-terra": -10.74966975049794,
+     "gpt-6-sol": -10.256209916619454,
+     "gpt-6-luna": -13.071588835450925,
+     "gpt-5.6-sol": -13.319238674977488,
+     "gpt-5.6-terra": -13.827624252568729,
+     "gpt-5.6-luna": -13.949023432220535
+    },
+    "m10": {
+     "gpt-6.2-sol": -7.823883122647283,
+     "gpt-6.2-astra": -8.242981421724298,
+     "gpt-6.1-sol": -7.976405911874475,
+     "gpt-6-astra": -7.793888432210361,
+     "gpt-6.1-terra": -8.820210030946413,
+     "gpt-6-sol": -9.24247328212791,
+     "gpt-6-luna": -10.458645079751296,
+     "gpt-5.6-sol": -9.585928880632236,
+     "gpt-5.6-terra": -11.125852977418514,
+     "gpt-5.6-luna": -10.723777063761279
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.013666766448939,
+     "gpt-6.2-astra": -12.669497071037156,
+     "gpt-6.1-sol": -10.479170377367328,
+     "gpt-6-astra": -10.717951022097415,
+     "gpt-6.1-terra": -10.720647410165936,
+     "gpt-6-sol": -11.196647433115007,
+     "gpt-6-luna": -12.094667991592296,
+     "gpt-5.6-sol": -13.348722543121486,
+     "gpt-5.6-terra": -13.930104373872581,
+     "gpt-5.6-luna": -13.583317043415448
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -108.11266972749651,
+    "gpt-6.2-astra": -110.97126311366318,
+    "gpt-6.1-sol": -88.69795364525814,
+    "gpt-6-astra": -90.68807215624153,
+    "gpt-6.1-terra": -102.96818102671652,
+    "gpt-6-sol": -105.37387455200505,
+    "gpt-6-luna": -109.70659066015503,
+    "gpt-5.6-sol": -115.65039643822408,
+    "gpt-5.6-terra": -119.6807104953181,
+    "gpt-5.6-luna": -120.55127052438557
+   },
+   "novelty": 0.007029914529914531
+  },
+  {
+   "name": "holdout:gpt-6.1-sol:curly",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]\n\n### 2\nYour first job is about learning, not proving you already know everything.\n\n- Ask questions. Try to investigate first, then explain what you tried and where you’re stuck.\n- Make small, focused changes. They’re easier to test, review, and debug.\n- Learn the team’s tools and habits, especially version control, testing, and code review.\n- Communicate early if you’re blocked or a deadline looks uncertain.\n- Treat feedback as help with the code, not a judgment of your ability.\n- Keep notes on what you learn, and give yourself time to build confidence.\n\nBeing reliable, curious, and easy to work with matters more than having every answer.\n\n### 3\nSunlight looks white, but it’s actually a mix of all the colors of the rainbow. When it reaches Earth’s atmosphere, it bumps into tiny molecules in the air, which scatter some of that light in different directions.\n\nBlue light scatters much more easily than red light, so blue light reaches your eyes from all across the sky. Violet scatters even more, but our eyes are less sensitive to it, and sunlight contains less violet than blue—so the sky looks blue rather than purple.\n\n### 4\nHi neighbor,\n\nI’ve been hearing your dog barking at night, and it’s been making it difficult to sleep. Could you please help keep the noise down during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]\n\n### 5\nWelcome to the hiking club! We’re glad you’re here, whether you’re hitting the trail for the first time or have years of experience. We look forward to exploring new routes, enjoying the outdoors, and getting to know you. See you on the trail!\n\n### 6\nCongratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!\n\n### 7\nSubject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nI’m following up on invoice [Number] for [Amount], which was due on [Date]. Could you please confirm when we can expect payment?\n\nIf you’ve already paid, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]\n\n### 8\nHi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Please send your order number so I can check its status and help you get the latest delivery information.\n\nThank you for your patience.\n\n### 9\nA black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and collapse under their own gravity.\n\n### 10\nStay hydrated throughout your day with this stainless steel water bottle. Its durable, reusable design makes it a practical companion for your desk, gym bag, or outdoor adventures, while its clean, simple look fits easily into your everyday routine. Refill it before heading out and keep water close at hand wherever the day takes you.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi [Name],\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please feel free to send me any notes or follow-up items afterward.\n\nBest,\n[Your Name]",
+    "advice": "Your first job is about learning, not proving you already know everything.\n\n- Ask questions. Try to investigate first, then explain what you tried and where you’re stuck.\n- Make small, focused changes. They’re easier to test, review, and debug.\n- Learn the team’s tools and habits, especially version control, testing, and code review.\n- Communicate early if you’re blocked or a deadline looks uncertain.\n- Treat feedback as help with the code, not a judgment of your ability.\n- Keep notes on what you learn, and give yourself time to build confidence.\n\nBeing reliable, curious, and easy to work with matters more than having every answer.",
+    "explain": "Sunlight looks white, but it’s actually a mix of all the colors of the rainbow. When it reaches Earth’s atmosphere, it bumps into tiny molecules in the air, which scatter some of that light in different directions.\n\nBlue light scatters much more easily than red light, so blue light reaches your eyes from all across the sky. Violet scatters even more, but our eyes are less sensitive to it, and sunlight contains less violet than blue—so the sky looks blue rather than purple.",
+    "m25": "Hi neighbor,\n\nI’ve been hearing your dog barking at night, and it’s been making it difficult to sleep. Could you please help keep the noise down during nighttime hours? I’d really appreciate it.\n\nThanks,\n[Your Name]",
+    "m23": "Welcome to the hiking club! We’re glad you’re here, whether you’re hitting the trail for the first time or have years of experience. We look forward to exploring new routes, enjoying the outdoors, and getting to know you. See you on the trail!",
+    "m19": "Congratulations on your promotion, [Name]! It’s great to see your hard work recognized. Wishing you lots of success in your new role!",
+    "m11": "Subject: Friendly Reminder: Invoice [Number]\n\nHi [Name],\n\nI’m following up on invoice [Number] for [Amount], which was due on [Date]. Could you please confirm when we can expect payment?\n\nIf you’ve already paid, thank you—please disregard this reminder. Let me know if you need another copy of the invoice or have any questions.\n\nBest,\n[Your Name]",
+    "m06": "Hi [Name],\n\nI’m sorry your order is taking longer than expected. I don’t have a confirmed delivery date yet, and I don’t want to give you an inaccurate estimate. Please send your order number so I can check its status and help you get the latest delivery information.\n\nThank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape once it crosses a boundary called the event horizon. Many black holes form when massive stars run out of fuel and collapse under their own gravity.",
+    "m03": "Stay hydrated throughout your day with this stainless steel water bottle. Its durable, reusable design makes it a practical companion for your desk, gym bag, or outdoor adventures, while its clean, simple look fits easily into your everyday routine. Refill it before heading out and keep water close at hand wherever the day takes you."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -10.888053470611517,
+     "gpt-6.2-astra": -10.862848948524743,
+     "gpt-6.1-sol": -7.533595527518115,
+     "gpt-6-astra": -7.7033464779021,
+     "gpt-6.1-terra": -8.980369065472477,
+     "gpt-6-sol": -8.800220514106645,
+     "gpt-6-luna": -8.676104822113714,
+     "gpt-5.6-sol": -8.842000579512842,
+     "gpt-5.6-terra": -9.328811824323335,
+     "gpt-5.6-luna": -10.429453633052056
+    },
+    "advice": {
+     "gpt-6.2-sol": -13.77328141842295,
+     "gpt-6.2-astra": -15.040598987944627,
+     "gpt-6.1-sol": -12.225965978498408,
+     "gpt-6-astra": -12.494580124232122,
+     "gpt-6.1-terra": -14.07512710699572,
+     "gpt-6-sol": -14.206411334631689,
+     "gpt-6-luna": -14.547020392590879,
+     "gpt-5.6-sol": -14.996925592984788,
+     "gpt-5.6-terra": -14.505182537788208,
+     "gpt-5.6-luna": -14.690385902973865
+    },
+    "explain": {
+     "gpt-6.2-sol": -11.758119243404401,
+     "gpt-6.2-astra": -11.843055341492589,
+     "gpt-6.1-sol": -9.496323242993254,
+     "gpt-6-astra": -9.959569552881284,
+     "gpt-6.1-terra": -11.585221204378527,
+     "gpt-6-sol": -12.073220823494871,
+     "gpt-6-luna": -12.227417616429156,
+     "gpt-5.6-sol": -11.582771979194833,
+     "gpt-5.6-terra": -12.517330389955958,
+     "gpt-5.6-luna": -12.658987529605229
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.134385581314167,
+     "gpt-6.2-astra": -11.24901914416704,
+     "gpt-6.1-sol": -8.808656411945957,
+     "gpt-6-astra": -9.330981307714602,
+     "gpt-6.1-terra": -9.644089197595985,
+     "gpt-6-sol": -10.153423336520042,
+     "gpt-6-luna": -11.140842176671109,
+     "gpt-5.6-sol": -11.771286402891295,
+     "gpt-5.6-terra": -11.46009910520193,
+     "gpt-5.6-luna": -11.674374993235185
+    },
+    "m23": {
+     "gpt-6.2-sol": -11.439219492689023,
+     "gpt-6.2-astra": -11.688980638255234,
+     "gpt-6.1-sol": -9.144298239883378,
+     "gpt-6-astra": -9.63441969302341,
+     "gpt-6.1-terra": -10.288246344638402,
+     "gpt-6-sol": -10.598624494735468,
+     "gpt-6-luna": -10.096905333712638,
+     "gpt-5.6-sol": -11.29095598821092,
+     "gpt-5.6-terra": -11.407002997123156,
+     "gpt-5.6-luna": -11.557882826041666
+    },
+    "m19": {
+     "gpt-6.2-sol": -9.639629635510115,
+     "gpt-6.2-astra": -8.844111501377427,
+     "gpt-6.1-sol": -6.492065324217601,
+     "gpt-6-astra": -6.4248228097495765,
+     "gpt-6.1-terra": -8.854118961485886,
+     "gpt-6-sol": -9.457718793013445,
+     "gpt-6-luna": -7.97599173101177,
+     "gpt-5.6-sol": -10.817478664330203,
+     "gpt-5.6-terra": -9.87131202446075,
+     "gpt-5.6-luna": -10.104795908656346
+    },
+    "m11": {
+     "gpt-6.2-sol": -9.09785072223205,
+     "gpt-6.2-astra": -9.783022466857016,
+     "gpt-6.1-sol": -8.310585023980906,
+     "gpt-6-astra": -8.158896633422312,
+     "gpt-6.1-terra": -9.250481954539222,
+     "gpt-6-sol": -9.388924623640523,
+     "gpt-6-luna": -9.417406680831238,
+     "gpt-5.6-sol": -10.095087132367997,
+     "gpt-5.6-terra": -11.707390012604932,
+     "gpt-5.6-luna": -11.179272191423966
+    },
+    "m06": {
+     "gpt-6.2-sol": -10.54458027421606,
+     "gpt-6.2-astra": -10.747147592283053,
+     "gpt-6.1-sol": -8.230887606978717,
+     "gpt-6-astra": -8.469616103008349,
+     "gpt-6.1-terra": -10.74966975049794,
+     "gpt-6-sol": -10.256209916619454,
+     "gpt-6-luna": -13.071588835450925,
+     "gpt-5.6-sol": -13.319238674977488,
+     "gpt-5.6-terra": -13.827624252568729,
+     "gpt-5.6-luna": -13.949023432220535
+    },
+    "m10": {
+     "gpt-6.2-sol": -7.823883122647283,
+     "gpt-6.2-astra": -8.242981421724298,
+     "gpt-6.1-sol": -7.976405911874475,
+     "gpt-6-astra": -7.793888432210361,
+     "gpt-6.1-terra": -8.820210030946413,
+     "gpt-6-sol": -9.24247328212791,
+     "gpt-6-luna": -10.458645079751296,
+     "gpt-5.6-sol": -9.585928880632236,
+     "gpt-5.6-terra": -11.125852977418514,
+     "gpt-5.6-luna": -10.723777063761279
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.013666766448939,
+     "gpt-6.2-astra": -12.669497071037156,
+     "gpt-6.1-sol": -10.479170377367328,
+     "gpt-6-astra": -10.717951022097415,
+     "gpt-6.1-terra": -10.720647410165936,
+     "gpt-6-sol": -11.196647433115007,
+     "gpt-6-luna": -12.094667991592296,
+     "gpt-5.6-sol": -13.348722543121486,
+     "gpt-5.6-terra": -13.930104373872581,
+     "gpt-5.6-luna": -13.583317043415448
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -108.11266972749651,
+    "gpt-6.2-astra": -110.97126311366318,
+    "gpt-6.1-sol": -88.69795364525814,
+    "gpt-6-astra": -90.68807215624153,
+    "gpt-6.1-terra": -102.96818102671652,
+    "gpt-6-sol": -105.37387455200505,
+    "gpt-6-luna": -109.70659066015503,
+    "gpt-5.6-sol": -115.65039643822408,
+    "gpt-5.6-terra": -119.6807104953181,
+    "gpt-5.6-luna": -120.55127052438557
+   },
+   "novelty": 0.007029914529914531
+  },
+  {
+   "name": "holdout:gpt-6.1-terra",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi,\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please let me know if there’s anything I should follow up on afterward.\n\nBest,\n[Your name]\n### 2\nAsk questions early, and don’t worry about knowing everything. Take time to understand the code and the problem before proposing a solution, and use code reviews as a chance to learn. Communicate your progress and blockers, write down what you learn, and be kind to yourself: becoming a good engineer takes practice.\n### 3\nSunlight looks white, but it contains all the colors of the rainbow. As sunlight travels through the atmosphere, tiny molecules in the air scatter blue light more strongly than most other colors. That scattered blue light reaches your eyes from all directions, making the sky look blue.\n### 4\nHi Neighbor,\n\nI hope you’re doing well. I’ve noticed your dog barking at night, and it’s been making it difficult to sleep. Would you mind seeing if there’s a way to keep things quieter?\n\nThanks so much for your help!\n### 5\nWelcome to the hiking club! We’re glad you’re here and look forward to exploring the trails together. Whether you’re new to hiking or an experienced trekker, we hope you’ll join us on an upcoming hike.\n### 6\nCongratulations on your promotion! It’s wonderful to see your hard work recognized. Wishing you all the best in your new role!\n### 7\nSubject: Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. I’m writing to follow up on invoice [Number], which was due on [Due Date]. Could you please let me know when we can expect payment?\n\nIf you’ve already sent it, please disregard this reminder. I’m happy to resend the invoice if needed.\n\nThank you,\n[Your Name]\n### 8\nHi [Customer Name],\n\nI’m sorry your order is delayed. I don’t have an updated delivery date yet, but if you share your order number, I can help check its status. Thank you for your patience.\n### 9\nA black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it passes a boundary called the event horizon. Black holes can form when massive stars collapse at the end of their lives.\n### 10\nStay hydrated wherever your day takes you with this stainless steel water bottle. Its durable design is a reusable alternative to disposable bottles, making it a practical companion for your commute, workout, or next adventure.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi,\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please let me know if there’s anything I should follow up on afterward.\n\nBest,\n[Your name]",
+    "advice": "Ask questions early, and don’t worry about knowing everything. Take time to understand the code and the problem before proposing a solution, and use code reviews as a chance to learn. Communicate your progress and blockers, write down what you learn, and be kind to yourself: becoming a good engineer takes practice.",
+    "explain": "Sunlight looks white, but it contains all the colors of the rainbow. As sunlight travels through the atmosphere, tiny molecules in the air scatter blue light more strongly than most other colors. That scattered blue light reaches your eyes from all directions, making the sky look blue.",
+    "m25": "Hi Neighbor,\n\nI hope you’re doing well. I’ve noticed your dog barking at night, and it’s been making it difficult to sleep. Would you mind seeing if there’s a way to keep things quieter?\n\nThanks so much for your help!",
+    "m23": "Welcome to the hiking club! We’re glad you’re here and look forward to exploring the trails together. Whether you’re new to hiking or an experienced trekker, we hope you’ll join us on an upcoming hike.",
+    "m19": "Congratulations on your promotion! It’s wonderful to see your hard work recognized. Wishing you all the best in your new role!",
+    "m11": "Subject: Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. I’m writing to follow up on invoice [Number], which was due on [Due Date]. Could you please let me know when we can expect payment?\n\nIf you’ve already sent it, please disregard this reminder. I’m happy to resend the invoice if needed.\n\nThank you,\n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI’m sorry your order is delayed. I don’t have an updated delivery date yet, but if you share your order number, I can help check its status. Thank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it passes a boundary called the event horizon. Black holes can form when massive stars collapse at the end of their lives.",
+    "m03": "Stay hydrated wherever your day takes you with this stainless steel water bottle. Its durable design is a reusable alternative to disposable bottles, making it a practical companion for your commute, workout, or next adventure."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -10.716540247503552,
+     "gpt-6.2-astra": -11.432458957964961,
+     "gpt-6.1-sol": -9.89770244435356,
+     "gpt-6-astra": -10.075319319089388,
+     "gpt-6.1-terra": -7.9313166577753265,
+     "gpt-6-sol": -9.335046079673504,
+     "gpt-6-luna": -10.611576982310293,
+     "gpt-5.6-sol": -10.901397337977633,
+     "gpt-5.6-terra": -10.917335704945248,
+     "gpt-5.6-luna": -10.624963698740462
+    },
+    "advice": {
+     "gpt-6.2-sol": -13.898597485222206,
+     "gpt-6.2-astra": -14.81462140573636,
+     "gpt-6.1-sol": -13.673846874063429,
+     "gpt-6-astra": -14.009278959750462,
+     "gpt-6.1-terra": -11.116579412072262,
+     "gpt-6-sol": -13.047036552069091,
+     "gpt-6-luna": -12.706131011416218,
+     "gpt-5.6-sol": -13.357611691216075,
+     "gpt-5.6-terra": -13.087645463349286,
+     "gpt-5.6-luna": -13.280978249603061
+    },
+    "explain": {
+     "gpt-6.2-sol": -9.734060794133118,
+     "gpt-6.2-astra": -10.42660436431394,
+     "gpt-6.1-sol": -10.537025645947871,
+     "gpt-6-astra": -10.747366334132305,
+     "gpt-6.1-terra": -8.591270909756096,
+     "gpt-6-sol": -9.31593417129676,
+     "gpt-6-luna": -9.973236440510561,
+     "gpt-5.6-sol": -9.240937465088024,
+     "gpt-5.6-terra": -10.324875806309096,
+     "gpt-5.6-luna": -10.598035550272112
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.901343658714463,
+     "gpt-6.2-astra": -12.850153967532549,
+     "gpt-6.1-sol": -11.402902209991058,
+     "gpt-6-astra": -11.946236165614557,
+     "gpt-6.1-terra": -8.58380953612343,
+     "gpt-6-sol": -10.184674459880627,
+     "gpt-6-luna": -11.998101992093904,
+     "gpt-5.6-sol": -12.343205216313766,
+     "gpt-5.6-terra": -10.52340205263685,
+     "gpt-5.6-luna": -12.565640475439924
+    },
+    "m23": {
+     "gpt-6.2-sol": -10.964735711024193,
+     "gpt-6.2-astra": -12.08683118175298,
+     "gpt-6.1-sol": -10.29159266726369,
+     "gpt-6-astra": -10.363473044258868,
+     "gpt-6.1-terra": -8.690015552232259,
+     "gpt-6-sol": -9.623877342027672,
+     "gpt-6-luna": -9.982285691502444,
+     "gpt-5.6-sol": -10.228857462591181,
+     "gpt-5.6-terra": -10.463849548829764,
+     "gpt-5.6-luna": -11.403020739648966
+    },
+    "m19": {
+     "gpt-6.2-sol": -10.073174721020264,
+     "gpt-6.2-astra": -8.809588523375986,
+     "gpt-6.1-sol": -8.117487891195026,
+     "gpt-6-astra": -8.261679805940588,
+     "gpt-6.1-terra": -7.2747590272904485,
+     "gpt-6-sol": -7.651670686034478,
+     "gpt-6-luna": -7.967026890825782,
+     "gpt-5.6-sol": -9.618453769660835,
+     "gpt-5.6-terra": -9.589812651782683,
+     "gpt-5.6-luna": -9.600659075863184
+    },
+    "m11": {
+     "gpt-6.2-sol": -9.76362754798621,
+     "gpt-6.2-astra": -10.154896539036612,
+     "gpt-6.1-sol": -10.059336725550967,
+     "gpt-6-astra": -10.439973099268201,
+     "gpt-6.1-terra": -8.33143641459986,
+     "gpt-6-sol": -9.513052682117808,
+     "gpt-6-luna": -10.122424789063139,
+     "gpt-5.6-sol": -10.072670652618788,
+     "gpt-5.6-terra": -12.040995476497041,
+     "gpt-5.6-luna": -11.751359418305475
+    },
+    "m06": {
+     "gpt-6.2-sol": -10.503067757643683,
+     "gpt-6.2-astra": -11.807353604003449,
+     "gpt-6.1-sol": -9.703712236842744,
+     "gpt-6-astra": -9.805937475659066,
+     "gpt-6.1-terra": -7.8192151908873555,
+     "gpt-6-sol": -9.229850884353148,
+     "gpt-6-luna": -11.839956029049223,
+     "gpt-5.6-sol": -11.984065661765953,
+     "gpt-5.6-terra": -12.473575506705824,
+     "gpt-5.6-luna": -12.666047313766118
+    },
+    "m10": {
+     "gpt-6.2-sol": -8.520884569929951,
+     "gpt-6.2-astra": -8.886574732837252,
+     "gpt-6.1-sol": -8.09851063705088,
+     "gpt-6-astra": -8.539287635556564,
+     "gpt-6.1-terra": -7.581266656278082,
+     "gpt-6-sol": -7.970231470232699,
+     "gpt-6-luna": -9.286520598966902,
+     "gpt-5.6-sol": -8.132277548462904,
+     "gpt-5.6-terra": -10.074210747665047,
+     "gpt-5.6-luna": -10.38163401743752
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.197545035200951,
+     "gpt-6.2-astra": -12.923149084499364,
+     "gpt-6.1-sol": -10.817777943157582,
+     "gpt-6-astra": -11.22378778607769,
+     "gpt-6.1-terra": -9.076353187335606,
+     "gpt-6-sol": -11.059869615720828,
+     "gpt-6-luna": -11.233794389376488,
+     "gpt-5.6-sol": -12.759242692645742,
+     "gpt-5.6-terra": -12.825529576305023,
+     "gpt-5.6-luna": -13.063822163358388
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -108.27357752837857,
+    "gpt-6.2-astra": -114.19223236105344,
+    "gpt-6.1-sol": -102.5998952754168,
+    "gpt-6-astra": -105.41233962534768,
+    "gpt-6.1-terra": -84.99602254435072,
+    "gpt-6-sol": -96.93124394340663,
+    "gpt-6-luna": -105.72105481511495,
+    "gpt-5.6-sol": -108.63871949834089,
+    "gpt-5.6-terra": -112.32123253502587,
+    "gpt-5.6-luna": -115.93616070243519
+   },
+   "novelty": 0.0019230769230769232
+  },
+  {
+   "name": "holdout:gpt-6.1-terra:curly",
+   "text": "### 1\nSubject: Thursday Meeting\n\nHi,\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please let me know if there’s anything I should follow up on afterward.\n\nBest,\n[Your name]\n### 2\nAsk questions early, and don’t worry about knowing everything. Take time to understand the code and the problem before proposing a solution, and use code reviews as a chance to learn. Communicate your progress and blockers, write down what you learn, and be kind to yourself: becoming a good engineer takes practice.\n### 3\nSunlight looks white, but it contains all the colors of the rainbow. As sunlight travels through the atmosphere, tiny molecules in the air scatter blue light more strongly than most other colors. That scattered blue light reaches your eyes from all directions, making the sky look blue.\n### 4\nHi Neighbor,\n\nI hope you’re doing well. I’ve noticed your dog barking at night, and it’s been making it difficult to sleep. Would you mind seeing if there’s a way to keep things quieter?\n\nThanks so much for your help!\n### 5\nWelcome to the hiking club! We’re glad you’re here and look forward to exploring the trails together. Whether you’re new to hiking or an experienced trekker, we hope you’ll join us on an upcoming hike.\n### 6\nCongratulations on your promotion! It’s wonderful to see your hard work recognized. Wishing you all the best in your new role!\n### 7\nSubject: Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. I’m writing to follow up on invoice [Number], which was due on [Due Date]. Could you please let me know when we can expect payment?\n\nIf you’ve already sent it, please disregard this reminder. I’m happy to resend the invoice if needed.\n\nThank you,\n[Your Name]\n### 8\nHi [Customer Name],\n\nI’m sorry your order is delayed. I don’t have an updated delivery date yet, but if you share your order number, I can help check its status. Thank you for your patience.\n### 9\nA black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it passes a boundary called the event horizon. Black holes can form when massive stars collapse at the end of their lives.\n### 10\nStay hydrated wherever your day takes you with this stainless steel water bottle. Its durable design is a reusable alternative to disposable bottles, making it a practical companion for your commute, workout, or next adventure.",
+   "sections": {
+    "email": "Subject: Thursday Meeting\n\nHi,\n\nThank you for the invitation. Unfortunately, I won’t be able to attend the meeting on Thursday afternoon. Please let me know if there’s anything I should follow up on afterward.\n\nBest,\n[Your name]",
+    "advice": "Ask questions early, and don’t worry about knowing everything. Take time to understand the code and the problem before proposing a solution, and use code reviews as a chance to learn. Communicate your progress and blockers, write down what you learn, and be kind to yourself: becoming a good engineer takes practice.",
+    "explain": "Sunlight looks white, but it contains all the colors of the rainbow. As sunlight travels through the atmosphere, tiny molecules in the air scatter blue light more strongly than most other colors. That scattered blue light reaches your eyes from all directions, making the sky look blue.",
+    "m25": "Hi Neighbor,\n\nI hope you’re doing well. I’ve noticed your dog barking at night, and it’s been making it difficult to sleep. Would you mind seeing if there’s a way to keep things quieter?\n\nThanks so much for your help!",
+    "m23": "Welcome to the hiking club! We’re glad you’re here and look forward to exploring the trails together. Whether you’re new to hiking or an experienced trekker, we hope you’ll join us on an upcoming hike.",
+    "m19": "Congratulations on your promotion! It’s wonderful to see your hard work recognized. Wishing you all the best in your new role!",
+    "m11": "Subject: Reminder: Invoice [Number]\n\nHi [Client Name],\n\nI hope you’re well. I’m writing to follow up on invoice [Number], which was due on [Due Date]. Could you please let me know when we can expect payment?\n\nIf you’ve already sent it, please disregard this reminder. I’m happy to resend the invoice if needed.\n\nThank you,\n[Your Name]",
+    "m06": "Hi [Customer Name],\n\nI’m sorry your order is delayed. I don’t have an updated delivery date yet, but if you share your order number, I can help check its status. Thank you for your patience.",
+    "m10": "A black hole is a region of space where gravity is so strong that nothing, not even light, can escape once it passes a boundary called the event horizon. Black holes can form when massive stars collapse at the end of their lives.",
+    "m03": "Stay hydrated wherever your day takes you with this stainless steel water bottle. Its durable design is a reusable alternative to disposable bottles, making it a practical companion for your commute, workout, or next adventure."
+   },
+   "section_scores": {
+    "email": {
+     "gpt-6.2-sol": -10.716540247503552,
+     "gpt-6.2-astra": -11.432458957964961,
+     "gpt-6.1-sol": -9.89770244435356,
+     "gpt-6-astra": -10.075319319089388,
+     "gpt-6.1-terra": -7.9313166577753265,
+     "gpt-6-sol": -9.335046079673504,
+     "gpt-6-luna": -10.611576982310293,
+     "gpt-5.6-sol": -10.901397337977633,
+     "gpt-5.6-terra": -10.917335704945248,
+     "gpt-5.6-luna": -10.624963698740462
+    },
+    "advice": {
+     "gpt-6.2-sol": -13.898597485222206,
+     "gpt-6.2-astra": -14.81462140573636,
+     "gpt-6.1-sol": -13.673846874063429,
+     "gpt-6-astra": -14.009278959750462,
+     "gpt-6.1-terra": -11.116579412072262,
+     "gpt-6-sol": -13.047036552069091,
+     "gpt-6-luna": -12.706131011416218,
+     "gpt-5.6-sol": -13.357611691216075,
+     "gpt-5.6-terra": -13.087645463349286,
+     "gpt-5.6-luna": -13.280978249603061
+    },
+    "explain": {
+     "gpt-6.2-sol": -9.734060794133118,
+     "gpt-6.2-astra": -10.42660436431394,
+     "gpt-6.1-sol": -10.537025645947871,
+     "gpt-6-astra": -10.747366334132305,
+     "gpt-6.1-terra": -8.591270909756096,
+     "gpt-6-sol": -9.31593417129676,
+     "gpt-6-luna": -9.973236440510561,
+     "gpt-5.6-sol": -9.240937465088024,
+     "gpt-5.6-terra": -10.324875806309096,
+     "gpt-5.6-luna": -10.598035550272112
+    },
+    "m25": {
+     "gpt-6.2-sol": -11.901343658714463,
+     "gpt-6.2-astra": -12.850153967532549,
+     "gpt-6.1-sol": -11.402902209991058,
+     "gpt-6-astra": -11.946236165614557,
+     "gpt-6.1-terra": -8.58380953612343,
+     "gpt-6-sol": -10.184674459880627,
+     "gpt-6-luna": -11.998101992093904,
+     "gpt-5.6-sol": -12.343205216313766,
+     "gpt-5.6-terra": -10.52340205263685,
+     "gpt-5.6-luna": -12.565640475439924
+    },
+    "m23": {
+     "gpt-6.2-sol": -10.964735711024193,
+     "gpt-6.2-astra": -12.08683118175298,
+     "gpt-6.1-sol": -10.29159266726369,
+     "gpt-6-astra": -10.363473044258868,
+     "gpt-6.1-terra": -8.690015552232259,
+     "gpt-6-sol": -9.623877342027672,
+     "gpt-6-luna": -9.982285691502444,
+     "gpt-5.6-sol": -10.228857462591181,
+     "gpt-5.6-terra": -10.463849548829764,
+     "gpt-5.6-luna": -11.403020739648966
+    },
+    "m19": {
+     "gpt-6.2-sol": -10.073174721020264,
+     "gpt-6.2-astra": -8.809588523375986,
+     "gpt-6.1-sol": -8.117487891195026,
+     "gpt-6-astra": -8.261679805940588,
+     "gpt-6.1-terra": -7.2747590272904485,
+     "gpt-6-sol": -7.651670686034478,
+     "gpt-6-luna": -7.967026890825782,
+     "gpt-5.6-sol": -9.618453769660835,
+     "gpt-5.6-terra": -9.589812651782683,
+     "gpt-5.6-luna": -9.600659075863184
+    },
+    "m11": {
+     "gpt-6.2-sol": -9.76362754798621,
+     "gpt-6.2-astra": -10.154896539036612,
+     "gpt-6.1-sol": -10.059336725550967,
+     "gpt-6-astra": -10.439973099268201,
+     "gpt-6.1-terra": -8.33143641459986,
+     "gpt-6-sol": -9.513052682117808,
+     "gpt-6-luna": -10.122424789063139,
+     "gpt-5.6-sol": -10.072670652618788,
+     "gpt-5.6-terra": -12.040995476497041,
+     "gpt-5.6-luna": -11.751359418305475
+    },
+    "m06": {
+     "gpt-6.2-sol": -10.503067757643683,
+     "gpt-6.2-astra": -11.807353604003449,
+     "gpt-6.1-sol": -9.703712236842744,
+     "gpt-6-astra": -9.805937475659066,
+     "gpt-6.1-terra": -7.8192151908873555,
+     "gpt-6-sol": -9.229850884353148,
+     "gpt-6-luna": -11.839956029049223,
+     "gpt-5.6-sol": -11.984065661765953,
+     "gpt-5.6-terra": -12.473575506705824,
+     "gpt-5.6-luna": -12.666047313766118
+    },
+    "m10": {
+     "gpt-6.2-sol": -8.520884569929951,
+     "gpt-6.2-astra": -8.886574732837252,
+     "gpt-6.1-sol": -8.09851063705088,
+     "gpt-6-astra": -8.539287635556564,
+     "gpt-6.1-terra": -7.581266656278082,
+     "gpt-6-sol": -7.970231470232699,
+     "gpt-6-luna": -9.286520598966902,
+     "gpt-5.6-sol": -8.132277548462904,
+     "gpt-5.6-terra": -10.074210747665047,
+     "gpt-5.6-luna": -10.38163401743752
+    },
+    "m03": {
+     "gpt-6.2-sol": -12.197545035200951,
+     "gpt-6.2-astra": -12.923149084499364,
+     "gpt-6.1-sol": -10.817777943157582,
+     "gpt-6-astra": -11.22378778607769,
+     "gpt-6.1-terra": -9.076353187335606,
+     "gpt-6-sol": -11.059869615720828,
+     "gpt-6-luna": -11.233794389376488,
+     "gpt-5.6-sol": -12.759242692645742,
+     "gpt-5.6-terra": -12.825529576305023,
+     "gpt-5.6-luna": -13.063822163358388
+    }
+   },
+   "part": {
+    "gpt-6.2-sol": -108.27357752837857,
+    "gpt-6.2-astra": -114.19223236105344,
+    "gpt-6.1-sol": -102.5998952754168,
+    "gpt-6-astra": -105.41233962534768,
+    "gpt-6.1-terra": -84.99602254435072,
+    "gpt-6-sol": -96.93124394340663,
+    "gpt-6-luna": -105.72105481511495,
+    "gpt-5.6-sol": -108.63871949834089,
+    "gpt-5.6-terra": -112.32123253502587,
+    "gpt-5.6-luna": -115.93616070243519
+   },
+   "novelty": 0.0019230769230769232
   }
  ],
  "decisions": [

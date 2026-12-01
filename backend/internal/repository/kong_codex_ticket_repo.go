@@ -69,24 +69,34 @@ func (r *KongTicketRepository) DeleteTicketsCapturedBefore(ctx context.Context, 
 // InsertFingerprintTest 在测试开始时写一行；结束时由 FinishFingerprintTest 补齐。没收尾的行（进程在
 // 测试中途退出）execution 为空。
 func (r *KongTicketRepository) InsertFingerprintTest(ctx context.Context, rec *service.KongFingerprintTestRecord) error {
+	var testContext any
+	if len(rec.Context) > 0 {
+		raw, err := json.Marshal(rec.Context)
+		if err != nil {
+			return fmt.Errorf("marshal fingerprint test context: %w", err)
+		}
+		testContext = string(raw)
+	}
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO kong_fingerprint_tests
-			(verification_id, account_id, target_model, proxy_id, started_at, rule_version)
-		 VALUES ($1, $2, $3, $4, $5, $6)`,
-		rec.VerificationID, rec.AccountID, rec.TargetModel, rec.ProxyID, rec.StartedAt.UTC(), rec.RuleVersion)
+			(verification_id, account_id, target_model, proxy_id, started_at, rule_version, origin, context)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		rec.VerificationID, rec.AccountID, rec.TargetModel, rec.ProxyID, rec.StartedAt.UTC(), rec.RuleVersion,
+		kongNullString(rec.Origin), testContext)
 	if err != nil {
 		return fmt.Errorf("insert fingerprint test: %w", err)
 	}
 	return nil
 }
 
-// FinishFingerprintTest 写入测试的结束时刻、执行结果、结束原因与模型结论。
+// FinishFingerprintTest 写入测试的结束时刻、执行结果、结束原因、模型结论与指纹自己的结论。
 func (r *KongTicketRepository) FinishFingerprintTest(ctx context.Context, rec *service.KongFingerprintTestRecord) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE kong_fingerprint_tests
-		    SET finished_at = $2, execution = $3, end_reason = $4, verdict = $5
+		    SET finished_at = $2, execution = $3, end_reason = $4, verdict = $5, decided = $6
 		  WHERE verification_id = $1`,
-		rec.VerificationID, rec.FinishedAt.UTC(), rec.Execution, rec.EndReason, kongNullString(rec.Verdict))
+		rec.VerificationID, rec.FinishedAt.UTC(), rec.Execution, rec.EndReason, kongNullString(rec.Verdict),
+		kongNullString(rec.Decided))
 	if err != nil {
 		return fmt.Errorf("finish fingerprint test: %w", err)
 	}
@@ -126,12 +136,12 @@ func (r *KongTicketRepository) InsertFingerprintProbe(ctx context.Context, p *se
 			(verification_id, part_index, account_id, target_model, verify_egress, challenge_id,
 			 digits, digit_count, scores, part_attribution, cum_probability, temperature_tier,
 			 library_version, parse_valid, counted_in_average, invalid_reason, latency_ms, output_tokens,
-			 reported_model, answer_text, section_scores)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+			 reported_model, answer_text, section_scores, novelty)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
 		p.VerificationID, p.PartIndex, p.AccountID, p.TargetModel, kongNullString(p.VerifyEgress), p.ChallengeID,
 		string(digits), p.DigitCount, string(scores), p.PartAttribution, p.CumProbability, p.TemperatureTier,
 		string(library), p.ParseValid, p.CountedInAverage, p.InvalidReason, p.LatencyMs, p.OutputTokens,
-		kongNullString(p.ReportedModel), kongNullString(p.AnswerText), string(sectionScores))
+		kongNullString(p.ReportedModel), kongNullString(p.AnswerText), string(sectionScores), p.Novelty)
 	if err != nil {
 		return fmt.Errorf("insert probe part %d: %w", p.PartIndex, err)
 	}
