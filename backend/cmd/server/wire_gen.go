@@ -305,13 +305,17 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	kongTicketCollector := service.NewKongTicketCollector(kongTicketRepository)
 	kongTicketCollector.Start()
 	openAIGatewayService.SetKongTicketObserver(service.NewKongTicketObserver(kongTicketCollector))
-	kongFingerprintTester, kongFingerprintErr := service.NewKongFingerprintTester(accountRepository, service.NewKongFingerprintUpstream(httpUpstream, proxyRepository, tlsFingerprintProfileService), kongTicketRepository)
-	if kongFingerprintErr != nil {
-		// 指纹库是内嵌数据，加载失败只让这个管理功能不可用，不阻止网关启动。
+	// 指纹库句柄由测试器、哨兵与巡测共用：内置库，或 KONG_FINGERPRINT_BANK 所在目录里的现行库；换库走管理接口，不重启。
+	var kongFingerprintTester *service.KongFingerprintTester
+	if kongFingerprintBanks, kongFingerprintErr := service.KongFingerprintBanksFromEnv(); kongFingerprintErr != nil {
+		// 内置库是内嵌数据，解析失败只让这个管理功能不可用，不阻止网关启动。
 		log.Printf("kong fingerprint: 指纹库加载失败，指纹测试不可用: %v", kongFingerprintErr)
+	} else {
+		kongFingerprintTester = service.NewKongFingerprintTester(kongFingerprintBanks, accountRepository, service.NewKongFingerprintUpstream(httpUpstream, proxyRepository, tlsFingerprintProfileService), kongTicketRepository)
 	}
 	adminHandlers.KongFingerprint = admin.NewKongFingerprintHandler(kongFingerprintTester)
-	// [kong] 降档哨兵（DESIGN-account-downgrade-guard.md）：配置不合法或指纹测试不可用时不启动，管理端点返回 503。
+	// [kong] 降档哨兵（DESIGN-account-downgrade-guard.md）：配置不合法或指纹测试不可用时不启动，管理端点返回 503。现行指纹库
+	// 测不了探测模型时照常运行，只是不凭票关闭、不测指纹。
 	var kongDowngradeGuard *service.KongDowngradeGuard
 	if kongGuardCfg, err := service.KongDowngradeGuardConfigFromEnv(); err != nil {
 		log.Printf("kong downgrade guard: 配置不合法，哨兵不启动: %v", err)
@@ -327,8 +331,8 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		}
 	}
 	adminHandlers.KongDowngradeGuard = admin.NewKongDowngradeGuardHandler(kongDowngradeGuard)
-	// [kong] 指纹巡测（DESIGN-openai-fingerprint-monitor.md）：配置不合法、目标不在指纹库里或指纹测试不可用时不启动，状态端点返回
-	// enabled: false；测试记录的导出照常可用。
+	// [kong] 指纹巡测（DESIGN-openai-fingerprint-monitor.md）：配置不合法或指纹测试不可用时不启动，状态端点返回 enabled: false；
+	// 测试记录的导出照常可用。目标不能在现行指纹库上测时，那个目标的时隙跳过。
 	kongFingerprintMonitorRepository := repository.NewKongFingerprintMonitorRepository(db)
 	var kongFingerprintMonitor *service.KongFingerprintMonitor
 	if kongFPMCfg, err := service.KongFingerprintMonitorConfigFromEnv(); err != nil {

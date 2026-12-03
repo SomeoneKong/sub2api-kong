@@ -213,30 +213,36 @@ type KongFingerprintTester struct {
 	accounts KongFingerprintAccountLoader
 	upstream KongFingerprintUpstream
 	store    KongFingerprintTestStore
-	bank     *KongFingerprintBank
+	// banks 是与巡测、哨兵共用的指纹库句柄；每次测试在开测时取一份现行库。
+	banks *KongFingerprintBanks
 	// running 按账号互斥：每份挑战都是一次真实的上游请求，重复点击会白白消耗额度。
 	running sync.Map
 	now     func() time.Time
 	newID   func() string
 }
 
-// NewKongFingerprintTester 创建指纹测试服务。指纹库加载失败时返回错误。
-func NewKongFingerprintTester(accounts KongFingerprintAccountLoader, upstream KongFingerprintUpstream, store KongFingerprintTestStore) (*KongFingerprintTester, error) {
-	bank, err := KongFingerprintBankLoad()
-	if err != nil {
-		return nil, fmt.Errorf("加载指纹库: %w", err)
-	}
+// NewKongFingerprintTester 创建指纹测试服务。
+func NewKongFingerprintTester(banks *KongFingerprintBanks, accounts KongFingerprintAccountLoader, upstream KongFingerprintUpstream,
+	store KongFingerprintTestStore) *KongFingerprintTester {
 	return &KongFingerprintTester{
-		accounts: accounts, upstream: upstream, store: store, bank: bank,
+		accounts: accounts, upstream: upstream, store: store, banks: banks,
 		now: time.Now, newID: func() string { return uuid.NewString() },
-	}, nil
+	}
 }
 
-// Targets 返回可选的目标模型：指纹库里的全部模型。
+// Banks 是指纹库句柄（换库与状态用）。
+func (t *KongFingerprintTester) Banks() *KongFingerprintBanks {
+	return t.banks
+}
+
+// Targets 返回可选的目标模型：现行库里除未发布类以外的模型。
 func (t *KongFingerprintTester) Targets() []KongFingerprintTarget {
-	out := make([]KongFingerprintTarget, 0, len(t.bank.Models))
-	for _, m := range t.bank.Models {
-		out = append(out, KongFingerprintTarget{Model: m, DisplayName: t.bank.DisplayName(m)})
+	bank := t.banks.Current()
+	out := make([]KongFingerprintTarget, 0, len(bank.Models))
+	for _, m := range bank.Models {
+		if bank.CanTarget(m) {
+			out = append(out, KongFingerprintTarget{Model: m, DisplayName: bank.DisplayName(m)})
+		}
 	}
 	return out
 }
@@ -244,6 +250,7 @@ func (t *KongFingerprintTester) Targets() []KongFingerprintTarget {
 // KongFingerprintRun 是一次已通过校验、占住了账号的测试。必须调用 Execute，它会在结束时释放账号。
 type KongFingerprintRun struct {
 	t       *KongFingerprintTester
+	bank    *KongFingerprintBank
 	account *Account
 	model   string
 	origin  string
@@ -276,14 +283,16 @@ func (t *KongFingerprintTester) Begin(ctx context.Context, accountID int64, mode
 	return t.BeginFor(ctx, accountID, model, KongFingerprintOriginManual)
 }
 
-// BeginFor 校验目标与账号并占住账号，origin 是发起方。账号在执行环境里只读这一次：中途改了账号或代理，不影响进行中的测试。
+// BeginFor 校验目标与账号并占住账号，origin 是发起方。账号与指纹库在执行环境里都只取这一次：中途改了账号或代理、换了库，
+// 都不影响进行中的测试——目标校验、评分、两层判定、novelty 与写进记录的库版本用的是同一份库。库在占住账号之后才取：
+// 等账号的这段时间里换了库，按换后的库校验目标、开测。
 //
 // 影子账号没有自己的凭据（读母账号的），测它的母账号即可。Agent Identity 账号不持有 access token，每个
 // 请求都要现场签名，签名流程会登记或恢复 task、改动账号状态，所以不在测试范围内。
 func (t *KongFingerprintTester) BeginFor(ctx context.Context, accountID int64, model, origin string) (*KongFingerprintRun, error) {
 	model = strings.TrimSpace(model)
-	if !t.bank.HasModel(model) {
-		return nil, ErrKongFingerprintTarget
+	if !t.banks.Current().CanTarget(model) {
+		return nil, ErrKongFingerprintTarget // 快速拒绝；占住账号后还要按那时的库再核一次
 	}
 	account, err := t.accounts.GetByID(ctx, accountID)
 	if err != nil || account == nil || !account.IsOpenAIOAuthLike() || account.IsShadow() || account.IsOpenAIAgentIdentity() {
@@ -292,7 +301,12 @@ func (t *KongFingerprintTester) BeginFor(ctx context.Context, accountID int64, m
 	if _, busy := t.running.LoadOrStore(account.ID, struct{}{}); busy {
 		return nil, ErrKongFingerprintBusy
 	}
-	return &KongFingerprintRun{t: t, account: account, model: model, origin: origin, id: t.newID()}, nil
+	bank := t.banks.Current()
+	if !bank.CanTarget(model) {
+		t.running.Delete(account.ID)
+		return nil, ErrKongFingerprintTarget
+	}
+	return &KongFingerprintRun{t: t, bank: bank, account: account, model: model, origin: origin, id: t.newID()}, nil
 }
 
 // ID 是这次测试的 verification_id，开测前就已确定。
@@ -300,6 +314,9 @@ func (r *KongFingerprintRun) ID() string { return r.id }
 
 // Account 是开测时读到的账号。
 func (r *KongFingerprintRun) Account() *Account { return r.account }
+
+// Bank 是这次测试用的指纹库（开测时的现行库）。
+func (r *KongFingerprintRun) Bank() *KongFingerprintBank { return r.bank }
 
 // SetContext 在 Execute 之前附上开测快照，随测试行一起落库。
 func (r *KongFingerprintRun) SetContext(c map[string]any) { r.context = c }
@@ -325,7 +342,7 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 	t := r.t
 	defer t.running.Delete(r.account.ID)
 
-	bank := t.bank
+	bank := r.bank
 	rec := &KongFingerprintTestRecord{
 		VerificationID: r.id, AccountID: r.account.ID, TargetModel: r.model,
 		ProxyID: kongCopyInt64Ptr(r.account.ProxyID), StartedAt: t.now(), RuleVersion: kongFingerprintRuleVersion,
@@ -345,7 +362,7 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 		result := &KongFingerprintTestResult{
 			Execution: execution, EndReason: reason, Detail: detail, Verdict: verdict,
 			Parts: st.parts, PersistError: st.persistError,
-			Candidates: t.candidates(st.decision.Level1, 0), Pair: t.candidates(st.decision.Pair, 0),
+			Candidates: kongFingerprintCandidates(bank, st.decision.Level1, 0), Pair: kongFingerprintCandidates(bank, st.decision.Pair, 0),
 		}
 		if execution == KongFingerprintExecCompleted && reason != kongFingerprintEndReportedMismatch {
 			result.Decided = st.decision.Decided
@@ -424,7 +441,7 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 			probe.InvalidReason = &reason
 			part.Error = runErr.Error()
 		} else {
-			t.takeAnswer(st, probe, answer.Text)
+			kongFingerprintTakeAnswer(bank, st, probe, answer.Text)
 		}
 		// 无论这一份有没有计入，份数都用掉了：用完时要据此收尾。
 		st.decision = bank.Decide(st.valid, st.parts, r.model)
@@ -442,8 +459,8 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 		if probe.PartAttribution != nil {
 			part.Attribution = *probe.PartAttribution
 		}
-		part.Cumulative = t.candidates(st.decision.Level1, kongFingerprintCumulativeTop)
-		part.Pair = t.candidates(st.decision.Pair, 0)
+		part.Cumulative = kongFingerprintCandidates(bank, st.decision.Level1, kongFingerprintCumulativeTop)
+		part.Pair = kongFingerprintCandidates(bank, st.decision.Pair, 0)
 		emit(KongFingerprintTestEvent{Type: "part", TestID: rec.VerificationID, Part: part})
 
 		// 规则 2：上游回报了模型名且与目标对不上。没回报不算对不上，只是少一项证据。
@@ -468,9 +485,9 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 	finish(KongFingerprintExecCompleted, kongFingerprintEndPartsExhausted, "", KongFingerprintVerdictInconclusive)
 }
 
-// takeAnswer 给一份完整回答打分、回填该份的观测字段；拆出的题够数时计入归因。
-func (t *KongFingerprintTester) takeAnswer(st *kongFingerprintState, probe *KongFingerprintProbe, text string) {
-	scored := t.bank.ScoreAnswer(text)
+// kongFingerprintTakeAnswer 给一份完整回答打分、回填该份的观测字段；拆出的题够数时计入归因。
+func kongFingerprintTakeAnswer(bank *KongFingerprintBank, st *kongFingerprintState, probe *KongFingerprintProbe, text string) {
+	scored := bank.ScoreAnswer(text)
 	probe.DigitCount = scored.SectionCount
 	if scored.SectionCount > 0 {
 		probe.Scores, probe.SectionScores = scored.Scores, scored.Sections
@@ -481,7 +498,7 @@ func (t *KongFingerprintTester) takeAnswer(st *kongFingerprintState, probe *Kong
 		return
 	}
 	probe.ParseValid, probe.CountedInAverage = true, true
-	attribution := t.bank.PartAttribution(scored.Scores)
+	attribution := bank.PartAttribution(scored.Scores)
 	probe.PartAttribution = &attribution
 	st.valid = append(st.valid, scored.Scores)
 }
@@ -534,14 +551,14 @@ func (t *KongFingerprintTester) persist(fn func(context.Context) error) error {
 	return nil
 }
 
-// candidates 按概率从高到低列出候选；limit 为 0 表示全部。
-func (t *KongFingerprintTester) candidates(classes []kongTextClassProb, limit int) []KongFingerprintCandidateView {
+// kongFingerprintCandidates 按概率从高到低列出候选；limit 为 0 表示全部。
+func kongFingerprintCandidates(bank *KongFingerprintBank, classes []kongTextClassProb, limit int) []KongFingerprintCandidateView {
 	if len(classes) == 0 {
 		return nil
 	}
 	out := make([]KongFingerprintCandidateView, 0, len(classes))
 	for _, c := range classes {
-		out = append(out, KongFingerprintCandidateView{Model: c.Class, DisplayName: t.bank.DisplayName(c.Class), Probability: c.Probability})
+		out = append(out, KongFingerprintCandidateView{Model: c.Class, DisplayName: bank.DisplayName(c.Class), Probability: c.Probability})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Probability > out[j].Probability })
 	if limit > 0 && len(out) > limit {

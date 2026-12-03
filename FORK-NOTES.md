@@ -171,8 +171,8 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 
 ### 账号指纹测试
 
-- **装配**（`wire_gen.go`）：建指纹测试器并直接给 `AdminHandlers` 赋 `KongFingerprint` 字段。指纹库是内嵌数据，加
-  载失败只记日志、让这个管理功能不可用，不阻止网关启动。
+- **装配**（`wire_gen.go`）：建指纹库句柄（内置库，或 `KONG_FINGERPRINT_BANK` 所在目录里的现行库）与指纹测试器，直接给
+  `AdminHandlers` 赋 `KongFingerprint` 字段。内置库解析失败只记日志、让这个管理功能不可用，不阻止网关启动；换库走管理接口，不重启。
 - **前端**（`features/openai-fingerprint-test/`，文案在 feature 内）碰上游的只有两处各两行：
   `AccountActionMenu.vue`「测试连接」下方的菜单项组件与它的 import，`AccountsView.vue` 的弹窗宿主与它的
   import——弹窗不能挂在菜单里，菜单关闭时菜单组件随之卸载。
@@ -501,7 +501,7 @@ routes）与 `features/openai-downgrade-guard/`，主动探测加在 `kong_finge
 `kong_fingerprint_handler.go` 的三个只读端点与 `admin_kong_fingerprint.go` 的三行路由，迁移 912；指纹测试器（来源、指纹结论、
 `context`、各份 novelty）与 novelty 本身（`kong_fingerprint_text.go`）都是 fork 自己的文件。碰上游的点：
 
-- **装配**（`wire_gen.go`）：没设 `KONG_FINGERPRINT_MONITOR=off`、配置合法、目标模型都在指纹库里且指纹测试器可用时建巡测并 `Start`；
+- **装配**（`wire_gen.go`）：没设 `KONG_FINGERPRINT_MONITOR=off`、配置合法且指纹测试器可用时建巡测并 `Start`；
   `SetMonitor` 交给指纹 handler（巡测没启动时状态端点返回 `enabled: false`，导出端点照常）；cleanup 里
   `StopKongFingerprintMonitor`，与哨兵等其他组件并行停止，都在关库之前完成。
 - **借用上游额度服务的内部件，不改它**（`kong_fingerprint_monitor_quota.go`）：`OpenAIQuotaService` 的

@@ -7,10 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
-	"sync"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
@@ -18,14 +17,11 @@ import (
 // 账号指纹测试的文本指纹库：每个模型在合并挑战每道题上的用词与词对计数，加上两层判定的参数。
 // 由工作区的 sub2api-probe-lab/fingerprint/library.py build 生成，设计见 DESIGN-openai-fingerprint-test.md。
 //
-// 默认那份随二进制走，同时留一个外部覆盖路径：上游静默更新模型后要能换一份库而不必重新构建镜像。
+// 默认那份随二进制走；外部库放在 KONG_FINGERPRINT_BANK 所在的目录里，经管理接口换上、不重启（kong_fingerprint_bank_reload.go）。
 // 换了库，同一份回答会算出不同结论，所以每一份探测记录都带着当时用的库版本。
 
 //go:embed kong_data/gpt_text_bank.json
 var kongFingerprintBankJSON []byte
-
-// KongFingerprintBankPathEnv 指向一份外部指纹库，覆盖内置的那份。
-const KongFingerprintBankPathEnv = "KONG_FINGERPRINT_BANK"
 
 const (
 	kongTextBankSchema = "fp-lab-text-library"
@@ -53,10 +49,12 @@ type KongFingerprintChallenge struct {
 // kongTextBankFile 是库文件里参与评分与判定的字段。数值字段用指针：缺字段与 null 都解成 nil，
 // 与合法的 0 区分开，加载时一律拒绝。
 type kongTextBankFile struct {
-	Schema             string   `json:"schema"`
-	BuiltAt            string   `json:"built_at"`
-	Effort             string   `json:"effort"`
-	Models             []string `json:"models"`
+	Schema  string   `json:"schema"`
+	BuiltAt string   `json:"built_at"`
+	Effort  string   `json:"effort"`
+	Models  []string `json:"models"`
+	// Unreleased 是库里还没发布、只有暂定名的模型（如 sol-1201），可选，缺失等于空列表。
+	Unreleased         []string `json:"unreleased"`
 	Tasks              []string `json:"tasks"`
 	Families           []string `json:"families"`
 	Alpha              *float64 `json:"alpha"`
@@ -92,11 +90,13 @@ type kongTextFamilyTable struct {
 
 // KongFingerprintBank 是加载并校验过的文本指纹库。
 type KongFingerprintBank struct {
-	// Models 是库里的候选模型，也就是可选的目标。
+	// Models 是库里的候选模型；除未发布类以外都是可选的目标。
 	Models    []string
 	Challenge KongFingerprintChallenge
 	// Group 是难分的一对：第一层把它们合并成一类，第二层再分。
 	Group [2]string
+	// unreleased 是未发布类，按库文件的顺序：照常参与评分与判定，但不能作目标，测出它时巡测归为疑似新模型。
+	unreleased []string
 	// sections 是合并挑战各题的名字，按题号排列；tables 与它对齐，每题按 kongTextFamilies 的顺序。
 	sections []string
 	tables   [][]kongTextFamilyTable
@@ -207,14 +207,36 @@ func kongParseFingerprintBank(data []byte, source string) (*KongFingerprintBank,
 	if tl.Pair.M == nil || math.IsNaN(*tl.Pair.M) || math.IsInf(*tl.Pair.M, 0) {
 		return fail("的 pair.m 必须是有限值")
 	}
+	// 未发布类不能在难分的一对里（第二层只分那两个已知模型），也不能是 luna 档（测出 luna 要归为降智，不是新模型）。
+	unreleased := make([]string, 0, len(file.Unreleased))
+	for _, m := range file.Unreleased {
+		switch {
+		case !modelSeen[m]:
+			return fail("的未发布类 %q 不是库里的模型", m)
+		case slices.Contains(unreleased, m):
+			return fail("的未发布类 %q 重复", m)
+		case m == tl.Group[0] || m == tl.Group[1]:
+			return fail("的未发布类 %q 在难分的一对里", m)
+		case kongGuardLunaModels[m]:
+			return fail("的未发布类 %q 是 luna 档", m)
+		}
+		unreleased = append(unreleased, m)
+	}
+	// 巡测与哨兵都凭指纹认出降到 luna：少了 luna 档，降智会被归到别的模型上。
+	for _, m := range kongFingerprintLunaModels() {
+		if !modelSeen[m] {
+			return fail("缺少 luna 档模型 %s", m)
+		}
+	}
 
 	bank := &KongFingerprintBank{
-		Models:    file.Models,
-		Challenge: KongFingerprintChallenge{ID: ch.ID, Prompt: ch.Prompt, Effort: file.Effort},
-		Group:     [2]string{tl.Group[0], tl.Group[1]},
-		sections:  ch.Sections,
-		tables:    make([][]kongTextFamilyTable, len(file.Tasks)),
-		tau:       *tl.Tau, beta1: *tl.Beta1,
+		Models:     file.Models,
+		Challenge:  KongFingerprintChallenge{ID: ch.ID, Prompt: ch.Prompt, Effort: file.Effort},
+		Group:      [2]string{tl.Group[0], tl.Group[1]},
+		unreleased: unreleased,
+		sections:   ch.Sections,
+		tables:     make([][]kongTextFamilyTable, len(file.Tasks)),
+		tau:        *tl.Tau, beta1: *tl.Beta1,
 		pairW: *tl.Pair.W, pairM: *tl.Pair.M, pairCap: *tl.Pair.Cap,
 		maxParts: *tl.MaxRounds, pairMinPts: *tl.PairMinParts,
 		builtAt: file.BuiltAt, source: source,
@@ -276,6 +298,42 @@ func kongParseFingerprintBank(data []byte, source string) (*KongFingerprintBank,
 	return bank, nil
 }
 
+// kongFingerprintLunaModels 是 luna 档的模型（kongGuardLunaModels），按名字排序。
+func kongFingerprintLunaModels() []string {
+	out := make([]string, 0, len(kongGuardLunaModels))
+	for m := range kongGuardLunaModels {
+		out = append(out, m)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// kongFingerprintSameMethod 核对外部库与内置库的方法一致：挑战（标识、题名与顺序、题目全文）、推理强度、判定阈值、最多份数、
+// 第二层最少份数与难分的一对（有序，第二层得分差的方向随它定）。instructions 摘要在解析时已与网关的默认 instructions 比过。
+// 其余字段（计数、α、β1、w、m、cap、模型列表、样本量、建库时间与诊断统计）随样本变化，不比较。弹窗与设计文档按方法写成了
+// 固定说明，改方法要随代码发布。
+func kongFingerprintSameMethod(embedded, b *KongFingerprintBank) error {
+	switch {
+	case b.Challenge.ID != embedded.Challenge.ID:
+		return fmt.Errorf("挑战标识是 %q，内置库是 %q", b.Challenge.ID, embedded.Challenge.ID)
+	case !slices.Equal(b.sections, embedded.sections):
+		return fmt.Errorf("题名与顺序是 %v，内置库是 %v", b.sections, embedded.sections)
+	case b.Challenge.Prompt != embedded.Challenge.Prompt:
+		return fmt.Errorf("题目全文与内置库不同")
+	case b.Challenge.Effort != embedded.Challenge.Effort:
+		return fmt.Errorf("推理强度是 %q，内置库是 %q", b.Challenge.Effort, embedded.Challenge.Effort)
+	case b.tau != embedded.tau:
+		return fmt.Errorf("阈值 tau 是 %v，内置库是 %v", b.tau, embedded.tau)
+	case b.maxParts != embedded.maxParts:
+		return fmt.Errorf("最多份数是 %d，内置库是 %d", b.maxParts, embedded.maxParts)
+	case b.pairMinPts != embedded.pairMinPts:
+		return fmt.Errorf("第二层最少份数是 %d，内置库是 %d", b.pairMinPts, embedded.pairMinPts)
+	case b.Group != embedded.Group:
+		return fmt.Errorf("难分的一对是 %v，内置库是 %v（有序）", b.Group, embedded.Group)
+	}
+	return nil
+}
+
 // kongFingerprintInstructions 是挑战请求带的 instructions：网关的默认 instructions，换行统一为 LF。
 // 嵌入的 instructions.txt 在 Windows 工作区会被检出成 CRLF；统一之后各平台构建发出的内容相同，也与建库时发送的相同。
 func kongFingerprintInstructions() string {
@@ -309,12 +367,27 @@ func (b *KongFingerprintBank) DisplayName(id string) string {
 
 // HasModel 报告该模型是否在库里。闭集归因下库外模型会被归到最像的候选，所以目标必须在库里。
 func (b *KongFingerprintBank) HasModel(id string) bool {
-	for _, m := range b.Models {
-		if m == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(b.Models, id)
+}
+
+// IsUnreleased 报告该模型是不是库里的未发布类。
+func (b *KongFingerprintBank) IsUnreleased(id string) bool {
+	return slices.Contains(b.unreleased, id)
+}
+
+// CanTarget 报告该模型能否作测试目标：在库里，且不是未发布类（暂定名是我们起的，上游不认这个名字）。
+func (b *KongFingerprintBank) CanTarget(id string) bool {
+	return b.HasModel(id) && !b.IsUnreleased(id)
+}
+
+// Unreleased 是库里的未发布类，按库文件的顺序；没有时是空列表。
+func (b *KongFingerprintBank) Unreleased() []string {
+	return b.unreleased
+}
+
+// Digest 是库文件原文的 sha256。
+func (b *KongFingerprintBank) Digest() string {
+	return b.digest
 }
 
 // Version 是写进每一份探测记录的库标识。换了库或判定规则，同一份回答会得出不同结论，
@@ -327,30 +400,21 @@ func (b *KongFingerprintBank) Version() map[string]any {
 		"source":       b.source,
 		"challenge":    b.Challenge.ID,
 		"rule_version": kongFingerprintRuleVersion,
+		"unreleased":   b.unreleased,
 	}
 }
 
-var (
-	kongFingerprintBankOnce sync.Once
-	kongFingerprintBank     *KongFingerprintBank
-	kongFingerprintBankErr  error
-)
+// KongFPBankInfo 是换库接口与状态里的一份库。
+type KongFPBankInfo struct {
+	Digest  string `json:"digest"`
+	BuiltAt string `json:"built_at"`
+	// Source 是 embedded（内置库）或 file:<现行库文件>。
+	Source     string   `json:"source"`
+	Models     []string `json:"models"`
+	Unreleased []string `json:"unreleased"`
+}
 
-// KongFingerprintBankLoad 返回指纹库，优先使用环境变量指定的外部文件。
-// 结果缓存：库在进程生命周期内不变，换库要重启，这样同一进程内的判定口径是一致的。
-func KongFingerprintBankLoad() (*KongFingerprintBank, error) {
-	kongFingerprintBankOnce.Do(func() {
-		if path := strings.TrimSpace(os.Getenv(KongFingerprintBankPathEnv)); path != "" {
-			// 路径来自服务端环境变量，由运维自己设置，不是请求可控的输入。Clean 只为规范化。
-			data, err := os.ReadFile(filepath.Clean(path)) //nolint:gosec // G703：路径源自部署环境的配置，不含用户输入
-			if err != nil {
-				kongFingerprintBankErr = fmt.Errorf("读取外部指纹库 %s: %w", path, err)
-				return
-			}
-			kongFingerprintBank, kongFingerprintBankErr = kongParseFingerprintBank(data, "file:"+path)
-			return
-		}
-		kongFingerprintBank, kongFingerprintBankErr = kongParseFingerprintBank(kongFingerprintBankJSON, "embedded")
-	})
-	return kongFingerprintBank, kongFingerprintBankErr
+// Info 是这份库的版本、来源、模型列表与未发布类。
+func (b *KongFingerprintBank) Info() KongFPBankInfo {
+	return KongFPBankInfo{Digest: b.digest, BuiltAt: b.builtAt, Source: b.source, Models: b.Models, Unreleased: b.unreleased}
 }

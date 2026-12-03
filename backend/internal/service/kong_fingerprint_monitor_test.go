@@ -61,6 +61,8 @@ type kongFPMFakeRun struct {
 
 func (r *kongFPMFakeRun) Account() *Account { return r.account }
 
+func (r *kongFPMFakeRun) Bank() *KongFingerprintBank { return r.tester.bank }
+
 func (r *kongFPMFakeRun) ID() string                         { return r.id }
 func (r *kongFPMFakeRun) SetContext(c map[string]any)        { r.context = c }
 func (r *kongFPMFakeRun) Summary() KongFingerprintRunSummary { return r.summary }
@@ -73,6 +75,8 @@ func (r *kongFPMFakeRun) Execute(context.Context, func(KongFingerprintTestEvent)
 }
 
 type kongFPMFakeTester struct {
+	// bank 是开测时取到的库（真的测试器取现行库）。
+	bank      *KongFingerprintBank
 	clock     *kongFPMFakeClock
 	accounts  *kongFPMFakeAccounts
 	busy      map[int64]bool
@@ -189,14 +193,15 @@ func newKongFPMHarness(t *testing.T, accounts ...*Account) *kongFPMHarness {
 	h.quota = &kongFPMFakeQuota{usage: func(*Account) (*OpenAIQuotaUsage, error) {
 		return kongFPMWeekUsage(h.clock.now(), 10, 5*24*time.Hour), nil
 	}}
-	h.tester = &kongFPMFakeTester{clock: h.clock, accounts: h.accounts, busy: map[int64]bool{}, next: func(id int64, model string) KongFingerprintRunSummary {
+	banks := kongFPTestBanks(t)
+	h.tester = &kongFPMFakeTester{bank: banks.Current(), clock: h.clock, accounts: h.accounts, busy: map[int64]bool{}, next: func(id int64, model string) KongFingerprintRunSummary {
 		if f := h.answer[kongFPMKey{id, model}]; f != nil {
 			return f()
 		}
 		return kongFPMNormal(model)
 	}}
 	cfg := KongFingerprintMonitorConfig{Enabled: true, Models: []string{"gpt-6.2-sol", "gpt-6.2-astra"}, Interval: 6 * time.Hour, Novelty: 0.10}
-	h.m = newKongFingerprintMonitor(cfg, kongFPTestBank(t), h.tester, h.accounts, h.quota, h.store)
+	h.m = newKongFingerprintMonitor(cfg, banks, h.tester, h.accounts, h.quota, h.store)
 	h.m.now, h.m.jitter = h.clock.now, func() float64 { return 0.5 }
 	seq := 0
 	h.m.newID = func() string { seq++; return "id-" + time.Duration(seq).String() }
@@ -264,7 +269,7 @@ func (h *kongFPMHarness) restart() {
 	}
 	h.store.loaded, h.store.pending = loaded, nil
 	old := h.m
-	h.m = newKongFingerprintMonitor(old.cfg, old.bank, h.tester, h.accounts, h.quota, h.store)
+	h.m = newKongFingerprintMonitor(old.cfg, old.banks, h.tester, h.accounts, h.quota, h.store)
 	h.m.now, h.m.jitter, h.m.newID = old.now, old.jitter, old.newID
 	require.True(h.t, h.m.recover())
 }
