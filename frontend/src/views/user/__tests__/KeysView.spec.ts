@@ -246,6 +246,7 @@ const mountView = async () => {
         EndpointPopover: true,
         GroupBadge: true,
         GroupOptionItem: true,
+        CodexContextField: { template: '<div />', setup: (_: unknown, { expose }: { expose: (e: object) => void }) => expose({ validate: () => '', payload: () => ({}) }) }, // [kong] 不发请求
         Teleport: true,
       },
     },
