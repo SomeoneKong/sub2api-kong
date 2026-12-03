@@ -34,6 +34,7 @@ type kongCatalogHandlerFetches struct {
 	mu    sync.Mutex
 	calls map[int64]int
 	err   error
+	body  string // 空则用 kongCatalogHandlerBody
 }
 
 func (f *kongCatalogHandlerFetches) fetch(account *service.Account, _ string) (*service.OpenAIModelsResponse, error) {
@@ -46,7 +47,11 @@ func (f *kongCatalogHandlerFetches) fetch(account *service.Account, _ string) (*
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &service.OpenAIModelsResponse{Body: []byte(kongCatalogHandlerBody)}, nil
+	body := kongCatalogHandlerBody
+	if f.body != "" {
+		body = f.body
+	}
+	return &service.OpenAIModelsResponse{Body: []byte(body)}, nil
 }
 
 func (f *kongCatalogHandlerFetches) count(id int64) int {

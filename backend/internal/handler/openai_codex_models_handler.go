@@ -70,8 +70,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 			if c.Request.Context().Err() != nil {
 				return
 			}
-			service.KongFinalizeCodexModelsManifest(pinnedManifest, ifNoneMatch)
-			writeOpenAIModelsResponse(c, pinnedManifest)
+			h.kongWriteCodexModels(c, pinnedManifest, ifNoneMatch, apiKey) // [kong]
 			return
 		}
 	}
@@ -90,14 +89,13 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 			return
 		}
 		if configured {
-			service.KongFinalizeCodexModelsManifest(configuredManifest, ifNoneMatch)
-			writeOpenAIModelsResponse(c, configuredManifest)
+			h.kongWriteCodexModels(c, configuredManifest, ifNoneMatch, apiKey) // [kong]
 			return
 		}
 	}
 
 	// [kong] 版本存档：选得出对外版本就直接写出；选不出时纳管账号的拉取也经它的准入（DESIGN-codex-catalog-consensus.md）
-	kongCatalog, kongServed := h.kongServeCodexCatalog(c, apiKey.Group, ifNoneMatch, kongStart)
+	kongCatalog, kongServed := h.kongServeCodexCatalog(c, apiKey, ifNoneMatch, kongStart)
 	if kongServed {
 		return
 	}
@@ -163,8 +161,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 			return
 		}
 
-		service.KongFinalizeCodexModelsManifest(manifest, ifNoneMatch)
-		writeOpenAIModelsResponse(c, manifest)
+		h.kongWriteCodexModels(c, manifest, ifNoneMatch, apiKey) // [kong]
 		return
 	}
 }

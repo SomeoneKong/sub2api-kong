@@ -60,7 +60,7 @@ func kongContextWindows(t *testing.T, body []byte) map[string]any {
 	return out
 }
 
-func TestKongRaiseCodexContextWindows(t *testing.T) {
+func TestKongRewriteCodexContextRaisesWindows(t *testing.T) {
 	for _, tc := range []struct {
 		ratio   float64
 		wantSol float64
@@ -69,7 +69,7 @@ func TestKongRaiseCodexContextWindows(t *testing.T) {
 		// 872000 × 0.7 在浮点里是 610399.99…，按四舍五入而非截断。
 		{ratio: 0.7, wantSol: 610400},
 	} {
-		body, changed, err := kongRaiseCodexContextWindows([]byte(kongContextWindowManifest), tc.ratio)
+		body, changed, err := kongRewriteCodexContext([]byte(kongContextWindowManifest), tc.ratio, nil)
 		require.NoError(t, err)
 		require.True(t, changed)
 		windows := kongContextWindows(t, body)
@@ -92,14 +92,14 @@ func TestKongRaiseCodexContextWindows(t *testing.T) {
 	}
 }
 
-func TestKongRaiseCodexContextWindowsLeavesUnchangedBodyIntact(t *testing.T) {
+func TestKongRewriteCodexContextLeavesUnchangedBodyIntact(t *testing.T) {
 	original := []byte(`{"models":[{"slug":"gpt-5.5","context_window":272000,"max_context_window":272000}]}`)
-	body, changed, err := kongRaiseCodexContextWindows(original, 1)
+	body, changed, err := kongRewriteCodexContext(original, 1, nil)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.Equal(t, original, body)
 
-	body, changed, err = kongRaiseCodexContextWindows([]byte(`{"object":"list"}`), 1)
+	body, changed, err = kongRewriteCodexContext([]byte(`{"object":"list"}`), 1, nil)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.JSONEq(t, `{"object":"list"}`, string(body))
@@ -114,7 +114,7 @@ func TestKongFinalizeCodexModelsManifest(t *testing.T) {
 
 	// 客户端带着折算前的 ETag 来，必须拿到折算后的正文而不是 304。
 	manifest := newManifest()
-	kongFinalizeCodexModelsManifest(manifest, originalETag, 1)
+	kongFinalizeCodexModelsManifest(manifest, originalETag, 1, KongDefaultCodexContextSettings())
 	require.False(t, manifest.NotModified)
 	require.Equal(t, float64(872000), kongContextWindows(t, manifest.Body)["gpt-6-sol"])
 	require.Equal(t, codexModelsManifestBodyETag(manifest.Body), manifest.ETag)
@@ -122,23 +122,23 @@ func TestKongFinalizeCodexModelsManifest(t *testing.T) {
 	finalETag := manifest.ETag
 
 	manifest = newManifest()
-	kongFinalizeCodexModelsManifest(manifest, "W/"+finalETag, 1)
+	kongFinalizeCodexModelsManifest(manifest, "W/"+finalETag, 1, KongDefaultCodexContextSettings())
 	require.True(t, manifest.NotModified)
 	require.Nil(t, manifest.Body)
 	require.Equal(t, finalETag, manifest.ETag)
 
 	// 关闭时正文与 ETag 原样，但 If-None-Match 仍要判定。
 	manifest = newManifest()
-	kongFinalizeCodexModelsManifest(manifest, "", 0)
+	kongFinalizeCodexModelsManifest(manifest, "", 0, KongDefaultCodexContextSettings())
 	require.Equal(t, original, manifest.Body)
 	require.Equal(t, originalETag, manifest.ETag)
 	manifest = newManifest()
-	kongFinalizeCodexModelsManifest(manifest, originalETag, 0)
+	kongFinalizeCodexModelsManifest(manifest, originalETag, 0, KongDefaultCodexContextSettings())
 	require.True(t, manifest.NotModified)
 
 	// 上游已判定 304 的不再处理。
 	notModified := &OpenAIModelsResponse{ETag: originalETag, NotModified: true}
-	kongFinalizeCodexModelsManifest(notModified, "", 1)
+	kongFinalizeCodexModelsManifest(notModified, "", 1, KongDefaultCodexContextSettings())
 	require.True(t, notModified.NotModified)
 	require.Nil(t, notModified.Body)
 }
