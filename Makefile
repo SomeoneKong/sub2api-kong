@@ -44,6 +44,9 @@ FRONTEND_CRITICAL_VITEST := \
 	src/features/openai-session-limit/__tests__/EditAccountModal.sessionLimit.spec.ts \
 	src/features/openai-session-limit/__tests__/AccountCapacityCell.sessionLimit.spec.ts \
 	src/features/api-key-distribution/__tests__/ApiKeyDistributionChart.spec.ts \
+	src/features/codex-context/__tests__/codexContext.spec.ts \
+	src/features/codex-context/__tests__/CodexContextField.spec.ts \
+	src/features/codex-context/__tests__/KeysView.codexContext.spec.ts \
 	src/features/api-key-projects/__tests__/aggregate.spec.ts \
 	src/features/api-key-projects/__tests__/ApiKeyProjectsView.spec.ts
 
