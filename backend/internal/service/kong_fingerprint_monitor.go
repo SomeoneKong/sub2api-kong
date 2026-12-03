@@ -60,6 +60,8 @@ type kongFPMTester interface {
 type kongFPMRun interface {
 	ID() string
 	Account() *Account
+	// Bank 是这次测试用的指纹库：开测时写进 context.library，测完按它归类。
+	Bank() *KongFingerprintBank
 	SetContext(map[string]any)
 	Execute(ctx context.Context, emit func(KongFingerprintTestEvent))
 	Summary() KongFingerprintRunSummary
@@ -113,8 +115,9 @@ func (d *kongFPMDirty) empty() bool {
 
 // KongFingerprintMonitor 是指纹巡测。
 type KongFingerprintMonitor struct {
-	cfg      KongFingerprintMonitorConfig
-	bank     *KongFingerprintBank
+	cfg KongFingerprintMonitorConfig
+	// banks 是指纹库句柄：开测前按现行库判断目标能不能测，重启补归类时回报名对照用现行库。
+	banks    *KongFingerprintBanks
 	tester   kongFPMTester
 	accounts kongFPMAccounts
 	quota    kongFPMQuota
@@ -141,23 +144,21 @@ type KongFingerprintMonitor struct {
 	done   chan struct{}
 }
 
-// NewKongFingerprintMonitor 创建巡测。目标模型不在指纹库里时返回错误，调用方据此不启动。
+// NewKongFingerprintMonitor 创建巡测。目标能不能在现行指纹库上测不影响创建与启动：每次开测前按现行库判断，测不了的跳过
+// （KongFPMSkipNotInBank）。tester 为空（指纹测试不可用）时返回错误，调用方据此不启动。
 func NewKongFingerprintMonitor(cfg KongFingerprintMonitorConfig, tester *KongFingerprintTester, accounts kongFPMAccounts,
 	quota kongFPMQuota, store KongFPMStore) (*KongFingerprintMonitor, error) {
 	if tester == nil {
 		return nil, errors.New("指纹测试器不可用")
 	}
-	if err := cfg.validate(tester.bank); err != nil {
-		return nil, err
-	}
-	return newKongFingerprintMonitor(cfg, tester.bank, kongFPMTesterAdapter{tester}, accounts, quota, store), nil
+	return newKongFingerprintMonitor(cfg, tester.banks, kongFPMTesterAdapter{tester}, accounts, quota, store), nil
 }
 
-func newKongFingerprintMonitor(cfg KongFingerprintMonitorConfig, bank *KongFingerprintBank, tester kongFPMTester,
+func newKongFingerprintMonitor(cfg KongFingerprintMonitorConfig, banks *KongFingerprintBanks, tester kongFPMTester,
 	accounts kongFPMAccounts, quota kongFPMQuota, store KongFPMStore) *KongFingerprintMonitor {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &KongFingerprintMonitor{
-		cfg: cfg, bank: bank, tester: tester, accounts: accounts, quota: quota, store: store,
+		cfg: cfg, banks: banks, tester: tester, accounts: accounts, quota: quota, store: store,
 		now: time.Now, jitter: rand.Float64, newID: func() string { return uuid.NewString() },
 		pairs: map[kongFPMKey]*KongFPMPair{}, slots: map[string]*KongFPMSlot{},
 		episodes: map[string]*KongFPMEpisode{}, reads: map[int64]*KongFPMRead{}, fanoutAt: map[string]time.Time{},
@@ -169,9 +170,10 @@ func newKongFingerprintMonitor(cfg KongFingerprintMonitorConfig, bank *KongFinge
 // kongFPMRunning 是已启动的巡测，进程退出时由 StopKongFingerprintMonitor 停止。
 var kongFPMRunning atomic.Pointer[KongFingerprintMonitor]
 
-// Start 启动工作协程：先读回状态、补归类，再开始排程。
+// Start 启动工作协程：先读回状态、补归类，再开始排程。指纹库状态里的巡测一项从此按现行库算。
 func (m *KongFingerprintMonitor) Start() {
 	slog.Info("kong fingerprint monitor: 启动", "models", m.cfg.Models, "interval", m.cfg.Interval.String(), "novelty", m.cfg.Novelty)
+	m.banks.attach(KongFPConsumerMonitor, m.cfg.validate)
 	kongFPMRunning.Store(m)
 	go m.loop()
 }
@@ -286,11 +288,13 @@ func (m *KongFingerprintMonitor) recover() bool {
 		configured[model] = true
 	}
 	// 开测前的写库必须写成才发挑战，所以这里的测试都有落库的对与时隙绑定，每一对最多一次（之后的开测会连同它的归类一起写库）。
-	// 按开始时刻逐个补归类；状态按各自的收尾时刻推进，开扩散、段的结束等时刻都是当时的，不是重启的时刻。
+	// 按开始时刻逐个补归类；状态按各自的收尾时刻推进，开扩散、段的结束等时刻都是当时的，不是重启的时刻。指纹结论是否指向
+	// 未发布类按这次测试 context.library 里的名单判断，回报名对照用现行库（与这次测试的库不同时依据里注明）。
+	bank := m.banks.Current()
 	sort.SliceStable(tests, func(i, j int) bool { return tests[i].Facts.StartedAt.Before(tests[j].Facts.StartedAt) })
 	for _, st := range tests {
 		key := kongFPMKey{st.AccountID, st.Facts.Target}
-		ev := kongFPMClassify(m.bank, st.Facts)
+		ev := kongFPMClassify(bank, st.Facts)
 		due := kongFPMDue{key: key, interrupted: st.Facts.Execution == KongFingerprintExecCancelled}
 		if p := m.pairs[key]; p != nil {
 			if s := m.slots[p.SlotID]; s != nil && s.EndedAt == nil && s.VerificationID == st.Facts.TestID {
@@ -533,6 +537,11 @@ func (m *KongFingerprintMonitor) nextLocked(now time.Time) (*kongFPMDue, time.Du
 
 // attempt 尝试一次到期：先过测前条件，再取执行权、开测、归类、推进状态。
 func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
+	// 目标不能在现行指纹库上测（不在库里或是未发布类）：不读额度、不发挑战，照其他跳过原因推后，换上兼容的库后照常测。
+	if !m.banks.Current().CanTarget(due.key.Model) {
+		m.postpone(due, KongFPMSkipNotInBank, kongFPMSkipRetry)
+		return
+	}
 	ctx, cancel := context.WithTimeout(m.ctx, kongFPMAccountTimeout)
 	account, err := m.accounts.GetByID(ctx, due.key.AccountID)
 	cancel()
@@ -559,6 +568,10 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 	bcancel()
 	if errors.Is(err, ErrKongFingerprintBusy) {
 		m.postpone(due, KongFPMSkipBusy, kongFPMBusyRetry)
+		return
+	}
+	if errors.Is(err, ErrKongFingerprintTarget) {
+		m.postpone(due, KongFPMSkipNotInBank, kongFPMSkipRetry) // 刚换上的库测不了这个目标
 		return
 	}
 	if err != nil {
@@ -604,7 +617,7 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 		run.Abort()
 		return
 	}
-	run.SetContext(m.testContextLocked(snap, due, slot))
+	run.SetContext(m.testContextLocked(snap, due, slot, run.Bank()))
 	// 开测先写库：这次尝试、时隙的绑定与开测时刻、执行掉的扩散检查、观察期的下一次到期，测到一半退出也不重发。写不成就不开测，
 	// 推后再试——发出去的挑战都有落库的归属，之前积压的状态也随这次一起写进去。
 	prevAttempt, prevFanout, prevSince, prevTrack := p.LastAttemptAt, p.FanoutPending, p.FanoutSince, p.TrackDue
@@ -642,13 +655,16 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 		return // 没走到收尾（不应发生）：重启后按库里的记录补归类
 	}
 	// 停机时被取消的也在这里归类：内存里的摘要比库里全（某一份写库失败时库里少那一份），平时时隙记为"中断"。
+	// 归类用这次测试的那份库：进行中换了库，这次照旧按开测时的库归类。
 	due.interrupted = r.Execution == KongFingerprintExecCancelled
+	bank := run.Bank()
 	facts := KongFPMTestFacts{
 		TestID: sum.TestID, StartedAt: sum.StartedAt, Target: due.key.Model,
 		FingerprintDecided: sum.FingerprintDecided, Parts: sum.Parts, Threshold: m.cfg.Novelty,
 		Execution: r.Execution, Verdict: r.Verdict, EndReason: r.EndReason,
+		Unreleased: bank.Unreleased(), LibraryDigest: bank.Digest(),
 	}
-	ev := kongFPMClassify(m.bank, facts)
+	ev := kongFPMClassify(bank, facts)
 	m.mu.Lock()
 	m.applyLocked(due, ev, m.now())
 	m.flushLocked()
@@ -691,8 +707,10 @@ func (m *KongFingerprintMonitor) snapshot(account *Account, now time.Time) (Kong
 	return *r.Snapshot, ""
 }
 
-// testContextLocked 是巡测附在测试行 context 里的内容（账号的套餐、订阅期末与是否可调度由测试器写）。
-func (m *KongFingerprintMonitor) testContextLocked(snap KongFPMSnapshot, due kongFPMDue, slot *KongFPMSlot) map[string]any {
+// testContextLocked 是巡测附在测试行 context 里的内容（账号的套餐、订阅期末与是否可调度由测试器写）；library 是这次测试
+// 用的库版本，含未发布类名单，重启补归类按它判断。
+func (m *KongFingerprintMonitor) testContextLocked(snap KongFPMSnapshot, due kongFPMDue, slot *KongFPMSlot,
+	bank *KongFingerprintBank) map[string]any {
 	var kinds []string
 	if due.base {
 		kinds = append(kinds, "base")
@@ -708,7 +726,7 @@ func (m *KongFingerprintMonitor) testContextLocked(snap KongFPMSnapshot, due kon
 		"quota":             snap,
 		"slots":             kinds,
 		"novelty_threshold": m.cfg.Novelty,
-		"library":           m.bank.Version(),
+		"library":           bank.Version(),
 	}
 	if due.base && slot != nil {
 		c["slot_id"], c["slot_planned_at"] = slot.ID, slot.PlannedAt
@@ -946,10 +964,10 @@ func (m *KongFingerprintMonitor) flushLocked() bool {
 	return true
 }
 
-// Status 是状态接口的内容（读内存）。
+// Status 是状态接口的内容（读内存）；指纹库一块由 handler 补上。
 func (m *KongFingerprintMonitor) Status() KongFPMStatus {
 	if m == nil {
-		return KongFPMStatus{Accounts: []KongFPMAccountStatus{}, Recent: []KongFPMEvent{}}
+		return KongFPMStatus{GeneratedAt: time.Now().UTC(), Accounts: []KongFPMAccountStatus{}, Recent: []KongFPMEvent{}}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
