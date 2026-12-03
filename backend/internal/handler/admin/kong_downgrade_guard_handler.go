@@ -28,30 +28,33 @@ func NewKongDowngradeGuardHandler(guard *service.KongDowngradeGuard) *KongDowngr
 	return &KongDowngradeGuardHandler{guard: guard}
 }
 
-// Status 返回生效的配置、当前的持有记录与最近的事件。
+// Status 返回哨兵相对现行指纹库的状态（state：running，或 waiting 及 state_reason）、生效的配置、当前的持有记录与最近的事件。
 // GET /api/v1/admin/kong/downgrade-guard?account_id=&limit=
 func (h *KongDowngradeGuardHandler) Status(c *gin.Context) {
 	if h == nil || h.guard == nil {
 		response.Error(c, http.StatusServiceUnavailable, "降档哨兵未启用")
 		return
 	}
+	guard := h.guard
 	accountID, _ := strconv.ParseInt(c.Query("account_id"), 10, 64)
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
-	holds, err := h.guard.Holds(c.Request.Context())
+	holds, err := guard.Holds(c.Request.Context())
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
-	events, err := h.guard.ListEvents(c.Request.Context(), accountID, limit)
+	events, err := guard.ListEvents(c.Request.Context(), accountID, limit)
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
-	cfg := h.guard.Config()
-	response.Success(c, gin.H{
+	cfg := guard.Config()
+	state := guard.BankState()
+	out := gin.H{
+		"state": state.State,
 		"config": gin.H{
 			"mode": cfg.Mode, "group_id": cfg.GroupID, "probe_model": cfg.ProbeModel,
 			"fresh_seconds": int(cfg.FreshAge.Seconds()), "ticket_hold_max": cfg.TicketHoldMax,
@@ -59,10 +62,15 @@ func (h *KongDowngradeGuardHandler) Status(c *gin.Context) {
 		},
 		"holds":  holds,
 		"events": events,
-	})
+	}
+	if state.Reason != "" {
+		out["state_reason"] = state.Reason
+	}
+	response.Success(c, out)
 }
 
-// Probe 对单个账号立即做一次主动探测，返回结论。结论照常交给哨兵判断；服务分组外的账号只记录。
+// Probe 对单个账号立即做一次主动探测，返回结论。结论照常交给哨兵判断；服务分组外的账号只记录。现行指纹库测不了探测
+// 模型时返回 503 并写明原因（这时探出拒绝也没法确认）。
 // POST /api/v1/admin/accounts/:id/kong-downgrade-probe
 func (h *KongDowngradeGuardHandler) Probe(c *gin.Context) {
 	if h == nil || h.guard == nil {
@@ -78,6 +86,9 @@ func (h *KongDowngradeGuardHandler) Probe(c *gin.Context) {
 	defer cancel()
 	out, err := h.guard.ManualProbe(ctx, accountID)
 	switch {
+	case errors.Is(err, service.ErrKongGuardBankUnavailable):
+		response.Error(c, http.StatusServiceUnavailable, err.Error())
+		return
 	case errors.Is(err, service.ErrKongFingerprintAccount):
 		response.BadRequest(c, err.Error())
 		return

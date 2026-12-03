@@ -116,10 +116,7 @@ func kongFPOAuthAccount(id int64, proxyID *int64) *Account {
 
 func newKongFPTestTester(t *testing.T, up *kongFPFakeUpstream, store *kongFPFakeStore, accounts kongFPFakeAccounts) *KongFingerprintTester {
 	t.Helper()
-	tester, err := NewKongFingerprintTester(accounts, up, store)
-	if err != nil {
-		t.Fatalf("创建指纹测试服务: %v", err)
-	}
+	tester := NewKongFingerprintTester(kongFPTestBanks(t), accounts, up, store)
 	tester.newID = func() string { return "test-id" }
 	return tester
 }
@@ -177,16 +174,17 @@ func kongFPPartEvents(events []KongFingerprintTestEvent) []*KongFingerprintTestP
 func TestKongFingerprintTargetsAreBankModels(t *testing.T) {
 	tester := newKongFPTestTester(t, &kongFPFakeUpstream{}, &kongFPFakeStore{}, kongFPFakeAccounts{})
 	targets := tester.Targets()
-	if len(targets) != len(tester.bank.Models) {
-		t.Fatalf("可测目标 = %+v，期望库里的 %v", targets, tester.bank.Models)
+	bank := tester.banks.Current()
+	if len(targets) != len(bank.Models) {
+		t.Fatalf("可测目标 = %+v，期望库里的 %v", targets, bank.Models)
 	}
 	for i, target := range targets {
-		if target.Model != tester.bank.Models[i] || target.DisplayName == "" {
+		if target.Model != bank.Models[i] || target.DisplayName == "" {
 			t.Errorf("第 %d 个目标 = %+v", i, target)
 		}
 	}
 	for _, m := range []string{kongFPTestTarget, "gpt-6.1-sol", "gpt-6-astra"} {
-		if !tester.bank.HasModel(m) {
+		if !bank.HasModel(m) {
 			t.Fatalf("%s 必须可测", m)
 		}
 	}
@@ -209,7 +207,7 @@ func TestKongFingerprintBeginValidates(t *testing.T) {
 		want    error
 	}{
 		{"不在库里的模型", 1, "gpt-unknown", ErrKongFingerprintTarget},
-		{"难分的一对合并成的类不是模型", 1, tester.bank.GroupClass(), ErrKongFingerprintTarget},
+		{"难分的一对合并成的类不是模型", 1, tester.banks.Current().GroupClass(), ErrKongFingerprintTarget},
 		{"账号不存在", 99, kongFPTestTarget, ErrKongFingerprintAccount},
 		{"API key 账号", 2, kongFPTestTarget, ErrKongFingerprintAccount},
 		{"非 OpenAI 账号", 3, kongFPTestTarget, ErrKongFingerprintAccount},
@@ -362,9 +360,9 @@ func TestKongFingerprintPairUnresolved(t *testing.T) {
 	}}
 	tester := newKongFPTestTester(t, up, &kongFPFakeStore{}, kongFPFakeAccounts{1: kongFPOAuthAccount(1, nil)})
 	// 每份证据截得很小，四份相加也到不了阈值。
-	bank := *tester.bank
+	bank := *tester.banks.Current()
 	bank.pairCap = 0.5
-	tester.bank = &bank
+	tester.banks.cur.Store(&bank)
 	_, got := kongFPRun(t, context.Background(), tester, 1, "gpt-6-astra")
 	kongFPCheckResult(t, got, KongFingerprintExecCompleted, kongFingerprintEndPairUnresolved, KongFingerprintVerdictInconclusive, 4)
 	if got.Decided != bank.GroupClass() || !strings.Contains(got.Detail, "分不清") || len(got.Pair) != 2 {

@@ -373,8 +373,9 @@ func (p *kongGuardFakeProber) RunTicketProbe(_ context.Context, account *Account
 
 type kongGuardFakeFP struct {
 	mu      sync.Mutex
-	decided map[int64]string // 账号 → 指纹结论指向的模型；空串表示未完成
-	err     error            // Begin 返回的错误（例如有人正在测）
+	decided map[int64]string     // 账号 → 指纹结论指向的模型；空串表示未完成
+	err     error                // Begin 返回的错误（例如有人正在测）
+	bank    *KongFingerprintBank // 测试用的库；为空时不认未发布类
 	runs    []int64
 	aborts  int
 }
@@ -397,16 +398,16 @@ func (r *kongGuardFakeRun) Abort() {
 	r.f.aborts++
 }
 
-func (r *kongGuardFakeRun) Run(context.Context) (*KongFingerprintTestResult, string, error) {
+func (r *kongGuardFakeRun) Run(context.Context) (*KongFingerprintTestResult, string, *KongFingerprintBank, error) {
 	f, accountID := r.f, r.id
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.runs = append(f.runs, accountID)
 	d := f.decided[accountID]
 	if d == "" {
-		return &KongFingerprintTestResult{Execution: "failed"}, "t-x", nil
+		return &KongFingerprintTestResult{Execution: "failed"}, "t-x", f.bank, nil
 	}
-	return &KongFingerprintTestResult{Execution: KongFingerprintExecCompleted, Decided: d, Parts: 1}, "t-1", nil
+	return &KongFingerprintTestResult{Execution: KongFingerprintExecCompleted, Decided: d, Parts: 1}, "t-1", f.bank, nil
 }
 
 type kongGuardHarness struct {
@@ -976,7 +977,7 @@ func TestKongGuardClassify(t *testing.T) {
 		{"空", nil, kongGuardFPInconclusive},
 	}
 	for _, c := range cases {
-		if got := kongGuardClassify(c.r, "gpt-6.1-sol"); got != c.want {
+		if got := kongGuardClassify(c.r, "gpt-6.1-sol", nil); got != c.want {
 			t.Errorf("%s: classify = %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -989,7 +990,7 @@ func TestKongGuardClassify(t *testing.T) {
 		{"6.2-astra 降档", done("gpt-5.6-luna", "mismatch"), kongGuardFPLuna},
 		{"6.2-astra 判成 6.2-sol", done("gpt-6.2-sol", "mismatch"), kongGuardFPNormal},
 	} {
-		if got := kongGuardClassify(c.r, "gpt-6.2-astra"); got != c.want {
+		if got := kongGuardClassify(c.r, "gpt-6.2-astra", nil); got != c.want {
 			t.Errorf("%s: classify = %q, want %q", c.name, got, c.want)
 		}
 	}

@@ -116,7 +116,8 @@ func (r *KongFingerprintMonitorRepository) loadJSONRows(ctx context.Context, que
 	return rows.Err()
 }
 
-// UnclassifiedMonitorTests 找出全部已收尾、还没有归类的巡测测试，连同各份的回报名、有效性与 novelty。
+// UnclassifiedMonitorTests 找出全部已收尾、还没有归类的巡测测试，连同各份的回报名、有效性与 novelty，以及开测时库版本里的
+// 摘要与未发布类名单。
 func (r *KongFingerprintMonitorRepository) UnclassifiedMonitorTests(ctx context.Context) ([]service.KongFPMStoredTest, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT verification_id, account_id, target_model, started_at, finished_at, execution, verdict, end_reason, decided, context
@@ -142,6 +143,11 @@ func (r *KongFingerprintMonitorRepository) UnclassifiedMonitorTests(ctx context.
 		var c struct {
 			Slots     []string `json:"slots"`
 			Threshold *float64 `json:"novelty_threshold"`
+			// Library 是开测时的库版本；升级前的旧记录没有未发布类名单，按空。
+			Library struct {
+				Digest     string   `json:"digest"`
+				Unreleased []string `json:"unreleased"`
+			} `json:"library"`
 		}
 		if len(rawContext) > 0 {
 			_ = json.Unmarshal(rawContext, &c)
@@ -150,6 +156,7 @@ func (r *KongFingerprintMonitorRepository) UnclassifiedMonitorTests(ctx context.
 		if c.Threshold != nil {
 			t.Facts.Threshold = *c.Threshold
 		}
+		t.Facts.LibraryDigest, t.Facts.Unreleased = c.Library.Digest, c.Library.Unreleased
 		index[t.Facts.TestID] = len(out)
 		out = append(out, t)
 	}
