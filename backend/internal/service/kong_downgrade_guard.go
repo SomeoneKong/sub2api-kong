@@ -52,6 +52,9 @@ const (
 
 var ErrKongGuardBusy = errors.New("该账号正在探测或测指纹")
 
+// ErrKongGuardBankUnavailable 是现行指纹库测不了探测模型：哨兵照常运行，但不凭票关闭、不发起指纹确认与检测，人工探测拒绝。
+var ErrKongGuardBankUnavailable = errors.New("现行指纹库测不了探测模型")
+
 // 主动探测的结论。
 const (
 	kongGuardProbeAccept       = "accept"
@@ -72,9 +75,10 @@ type kongGuardFingerprinter interface {
 	Begin(ctx context.Context, accountID int64, model string) (kongGuardFPRun, error)
 }
 
-// kongGuardFPRun 是取得了执行权的一次测试：Run 执行并返回整次测试的结论，Abort 不执行、放弃执行权。
+// kongGuardFPRun 是取得了执行权的一次测试：Run 执行并返回整次测试的结论、测试 ID 与这次测试用的指纹库，Abort 不执行、
+// 放弃执行权。
 type kongGuardFPRun interface {
-	Run(ctx context.Context) (*KongFingerprintTestResult, string, error)
+	Run(ctx context.Context) (*KongFingerprintTestResult, string, *KongFingerprintBank, error)
 	Abort()
 }
 
@@ -137,6 +141,8 @@ type KongDowngradeGuard struct {
 	accounts KongGuardAccountSource
 	prober   KongTicketProber
 	fper     kongGuardFingerprinter
+	// banks 是指纹库句柄，凭票关闭、指纹确认与检测、人工探测之前按现行库核对探测模型；为空时不核对。
+	banks    *KongFingerprintBanks
 	sync     func(accountID int64)
 	now      func() time.Time
 	newOp    func() string
@@ -170,16 +176,40 @@ type KongDowngradeGuard struct {
 	once    sync.Once
 }
 
-// NewKongDowngradeGuard 创建哨兵。tester 为空（指纹库加载失败）时不能确认，返回错误，调用方不启动它。
+// NewKongDowngradeGuard 创建哨兵。tester 为空（指纹测试不可用）时不能确认，返回错误，调用方不启动它。探测模型能不能在现行
+// 指纹库上测不影响创建与启动：每次要用指纹之前按现行库判断（bankProblem）。
 func NewKongDowngradeGuard(cfg KongDowngradeGuardConfig, store KongDowngradeGuardStore, accounts KongGuardAccountSource,
 	prober KongTicketProber, tester *KongFingerprintTester, syncSnapshot func(accountID int64)) (*KongDowngradeGuard, error) {
 	if tester == nil {
 		return nil, errors.New("指纹测试不可用，哨兵无法确认")
 	}
-	if !tester.bank.HasModel(cfg.ProbeModel) {
-		return nil, fmt.Errorf("探测模型 %s 不在指纹库里", cfg.ProbeModel)
+	g := newKongDowngradeGuard(cfg, store, accounts, prober, kongGuardTesterRunner{tester}, syncSnapshot)
+	g.banks = tester.banks
+	return g, nil
+}
+
+// kongGuardProbeModelCheck 核对探测模型能否在这份库上测：在库里，且不是未发布类。
+func kongGuardProbeModelCheck(bank *KongFingerprintBank, model string) error {
+	switch {
+	case !bank.HasModel(model):
+		return fmt.Errorf("库里没有探测模型 %s", model)
+	case bank.IsUnreleased(model):
+		return fmt.Errorf("探测模型 %s 在库里是未发布类", model)
 	}
-	return newKongDowngradeGuard(cfg, store, accounts, prober, kongGuardTesterRunner{tester}, syncSnapshot), nil
+	return nil
+}
+
+// bankProblem 是现行库测不了探测模型的原因；能测时为 nil。
+func (g *KongDowngradeGuard) bankProblem() error {
+	if g.banks == nil {
+		return nil
+	}
+	return kongGuardProbeModelCheck(g.banks.Current(), g.cfg.ProbeModel)
+}
+
+// BankState 是哨兵相对现行库的状态：能测探测模型时是运行中，否则是等待兼容库并写明原因。
+func (g *KongDowngradeGuard) BankState() KongFPConsumerStatus {
+	return kongFPConsumerState(g.bankProblem())
 }
 
 func newKongDowngradeGuard(cfg KongDowngradeGuardConfig, store KongDowngradeGuardStore, accounts KongGuardAccountSource,
@@ -214,6 +244,10 @@ func (g *KongDowngradeGuard) Start() {
 	}
 	g.wg.Add(1)
 	go g.loop()
+	if g.banks != nil {
+		probeModel := g.cfg.ProbeModel
+		g.banks.attach(KongFPConsumerGuard, func(bank *KongFingerprintBank) error { return kongGuardProbeModelCheck(bank, probeModel) })
+	}
 	slog.Info("kong downgrade guard: 已启动", "mode", g.cfg.Mode, "group_id", g.cfg.GroupID, "probe_model", g.cfg.ProbeModel,
 		"fresh_seconds", int(g.cfg.FreshAge.Seconds()), "ticket_hold_max", g.cfg.TicketHoldMax)
 }
@@ -629,9 +663,9 @@ func kongGuardInGroup(acc *Account, groupID int64) bool {
 }
 
 // scheduleRetests 对待确认、到了重测时刻的账号安排指纹确认。只在 on 模式下：observe 不改持有记录，遗留的记录原样
-// 保留，切回 on 后接着处理。
+// 保留，切回 on 后接着处理。现行库测不了探测模型时这一轮不排，持有记录与重测时刻不动，下一轮再看。
 func (g *KongDowngradeGuard) scheduleRetests(now time.Time) {
-	if g.cfg.Mode != KongGuardModeOn {
+	if g.cfg.Mode != KongGuardModeOn || g.bankProblem() != nil {
 		return
 	}
 	for id, acc := range g.snapshot {
@@ -759,24 +793,28 @@ func (g *KongDowngradeGuard) fingerprint(job kongGuardJob) (string, string, map[
 		slog.Warn("kong downgrade guard: 写 fp_start 失败，本轮不测指纹", "account_id", job.accountID, "error", err)
 		return kongGuardFPNotStarted, "", map[string]any{"error": err.Error()}
 	}
-	result, testID, err := run.Run(fctx)
+	result, testID, bank, err := run.Run(fctx)
 	if err != nil {
 		return kongGuardFPInconclusive, testID, map[string]any{"error": err.Error()}
 	}
-	verdict := kongGuardClassify(result, g.cfg.ProbeModel)
+	verdict := kongGuardClassify(result, g.cfg.ProbeModel, bank)
 	detail := map[string]any{"execution": result.Execution, "end_reason": result.EndReason, "verdict": result.Verdict,
 		"decided": result.Decided, "parts": result.Parts}
 	return verdict, testID, detail
 }
 
-// kongGuardClassify 把指纹测试的结论分成 luna / 正常 / 未确认。正常包括指向请求的模型与 astra / 6.1-sol 这一对。
-func kongGuardClassify(r *KongFingerprintTestResult, model string) string {
+// kongGuardClassify 把指纹测试的结论分成 luna / 正常 / 未确认。正常包括指向请求的模型与 astra / 6.1-sol 这一对。指向这次测试
+// 所用库（bank，可以为空）里的未发布类时记未确认：不是降到 luna，也不是正常服务。
+func kongGuardClassify(r *KongFingerprintTestResult, model string, bank *KongFingerprintBank) string {
 	if r == nil || r.Execution != KongFingerprintExecCompleted {
 		return kongGuardFPInconclusive
 	}
 	decided := strings.TrimSpace(r.Decided)
 	if kongGuardLunaModels[decided] {
 		return kongGuardFPLuna
+	}
+	if bank != nil && decided != "" && bank.IsUnreleased(decided) {
+		return kongGuardFPInconclusive
 	}
 	if r.Verdict == KongFingerprintVerdictMatch || decided == model {
 		return kongGuardFPNormal
@@ -864,6 +902,12 @@ func (g *KongDowngradeGuard) decideHold(id, rev int64, now time.Time) {
 		g.startDetect(id, rev, kongGuardPurposeDetect, kongGuardDetectMin, "capacity")
 		return
 	}
+	if err := g.bankProblem(); err != nil {
+		// 凭票关闭之后要靠指纹确认，现行库测不了探测模型就不关：记下检测任务，换上兼容的库后再测。
+		g.skip(id, "fingerprint_bank")
+		g.startDetect(id, rev, kongGuardPurposeDetect, kongGuardDetectMin, "fingerprint_bank")
+		return
+	}
 	g.hold(acc, rev, KongGuardStageSuspect, "ticket_refused", now)
 }
 
@@ -872,15 +916,15 @@ func (g *KongDowngradeGuard) skip(id int64, reason string) {
 	slog.Warn("kong downgrade guard: 不凭票关闭，改测指纹", "account_id", id, "reason", reason)
 }
 
-// startDetect 起检测任务，按用途限频：同一用途的上一次开始距今不足 every 时不起。派发不出去（账号正忙、队列满）的留到
-// 下一轮。
+// startDetect 起检测任务，按用途限频：同一用途的上一次开始距今不足 every 时不起。派发不出去（账号正忙、队列满、现行库
+// 测不了探测模型）的留到下一轮。
 func (g *KongDowngradeGuard) startDetect(id, rev int64, purpose string, every time.Duration, trigger string) {
 	a := g.acct(id)
 	if every > 0 && g.now().Sub(a.fpStart[purpose]) < every {
 		return
 	}
 	job := kongGuardJob{accountID: id, rev: rev, fp: true, purpose: purpose, trigger: trigger, every: every}
-	if !g.dispatch(job) {
+	if g.bankProblem() != nil || !g.dispatch(job) {
 		g.detects[id] = job
 	}
 }
@@ -997,6 +1041,9 @@ func (g *KongDowngradeGuard) onFingerprint(res kongGuardResult) {
 	for k, v := range res.fpDetail {
 		detail[k] = v
 	}
+	// verdict 有测试器的结论时是测试器的（一致 / 不一致 / 判不准）；哨兵自己的分类（luna / normal / inconclusive）单独记，
+	// 同一个指纹结论在不同的库下可能分到不同的类（例如指向那份库里的未发布类）。
+	detail["guard_verdict"] = res.fpVerdict
 	g.event(KongGuardEvent{AccountID: id, Op: job.op, Kind: KongGuardEventFingerprint, Detail: detail})
 	slog.Warn("kong downgrade guard: 指纹测试结束", "account_id", id, "purpose", job.purpose, "verdict", res.fpVerdict, "test_id", res.fpTestID)
 	now := g.now()
@@ -1158,12 +1205,20 @@ func (g *KongDowngradeGuard) ManualProbe(ctx context.Context, accountID int64) (
 	if g == nil || g.cfg.Mode == KongGuardModeOff {
 		return KongGuardProbeOutcome{}, errors.New("哨兵未启用")
 	}
+	if err := g.bankProblem(); err != nil {
+		return KongGuardProbeOutcome{}, fmt.Errorf("%w：%v", ErrKongGuardBankUnavailable, err)
+	}
 	acc, err := g.accounts.GetByID(ctx, accountID)
 	if err != nil || acc == nil || !acc.IsOpenAIOAuthLike() || acc.IsShadow() || acc.IsOpenAIAgentIdentity() {
 		return KongGuardProbeOutcome{}, ErrKongFingerprintAccount
 	}
 	if !g.claim(accountID) {
 		return KongGuardProbeOutcome{}, ErrKongGuardBusy
+	}
+	if err := g.bankProblem(); err != nil {
+		// 读账号、等账号空出来的这段时间里换上了测不了探测模型的库。
+		g.release(accountID)
+		return KongGuardProbeOutcome{}, fmt.Errorf("%w：%v", ErrKongGuardBankUnavailable, err)
 	}
 	res := kongGuardResult{job: kongGuardJob{accountID: accountID, rev: kongGuardRevOf(acc.Extra), trigger: "manual"}, startedAt: g.now()}
 	res.probe = g.probe(ctx, accountID)
@@ -1196,7 +1251,7 @@ type kongGuardTesterRun struct{ run *KongFingerprintRun }
 func (r kongGuardTesterRun) Abort() { r.run.Abort() }
 
 // Run 执行测试，收集最终结论。
-func (r kongGuardTesterRun) Run(ctx context.Context) (*KongFingerprintTestResult, string, error) {
+func (r kongGuardTesterRun) Run(ctx context.Context) (*KongFingerprintTestResult, string, *KongFingerprintBank, error) {
 	var result *KongFingerprintTestResult
 	var testID string
 	r.run.Execute(ctx, func(ev KongFingerprintTestEvent) {
@@ -1208,9 +1263,9 @@ func (r kongGuardTesterRun) Run(ctx context.Context) (*KongFingerprintTestResult
 		}
 	})
 	if result == nil {
-		return nil, testID, errors.New("指纹测试没有给出结论")
+		return nil, testID, r.run.Bank(), errors.New("指纹测试没有给出结论")
 	}
-	return result, testID, nil
+	return result, testID, r.run.Bank(), nil
 }
 
 // KongGuardHoldView 是管理端看到的一条持有记录。

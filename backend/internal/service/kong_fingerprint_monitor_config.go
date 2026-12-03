@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -28,7 +29,7 @@ type KongFingerprintMonitorConfig struct {
 	Novelty float64
 }
 
-// KongFingerprintMonitorConfigFromEnv 读环境变量。模型是否在指纹库里由 NewKongFingerprintMonitor 校验。
+// KongFingerprintMonitorConfigFromEnv 读环境变量。目标能不能在现行指纹库上测不在这里核对：开测前按现行库判断。
 func KongFingerprintMonitorConfigFromEnv() (KongFingerprintMonitorConfig, error) {
 	cfg := KongFingerprintMonitorConfig{Interval: kongFPMDefaultInterval, Novelty: kongFPMDefaultNovelty}
 	switch v := strings.ToLower(strings.TrimSpace(os.Getenv("KONG_FINGERPRINT_MONITOR"))); v {
@@ -100,12 +101,20 @@ func kongFPMModelLine(model string) string {
 	return ""
 }
 
-// validate 核对目标模型都在指纹库里。
+// validate 核对配置与指纹库兼容：目标模型都在库里，且都不是未发布类。不兼容时列出每个测不了的目标（这些目标的时隙
+// 照样排，开测前跳过）。
 func (c KongFingerprintMonitorConfig) validate(bank *KongFingerprintBank) error {
+	var problems []string
 	for _, m := range c.Models {
-		if !bank.HasModel(m) {
-			return fmt.Errorf("目标模型 %s 不在指纹库里", m)
+		switch {
+		case !bank.HasModel(m):
+			problems = append(problems, "库里没有配置的目标 "+m)
+		case bank.IsUnreleased(m):
+			problems = append(problems, "配置的目标 "+m+" 在库里是未发布类")
 		}
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "；"))
 	}
 	return nil
 }
