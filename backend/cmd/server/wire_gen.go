@@ -353,6 +353,10 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	kongLiveness.Start()
 	// [kong] Codex 目录的版本存档与多数对外（DESIGN-codex-catalog-consensus.md）：不预加载，客户端版本第一次被请求时才读库。
 	openAIGatewayService.SetKongCodexCatalog(service.NewKongCodexCatalog(repository.NewKongCodexCatalogRepository(db), openAIGatewayService))
+	// [kong] key 的 Codex 客户端上下文设置（DESIGN-codex-compact-limit.md）：目录按它改写，key 的新建与更新接口写它。
+	kongCodexContext := service.NewKongCodexContextStore(repository.NewKongCodexContextRepository(db))
+	openAIGatewayService.SetKongCodexContext(kongCodexContext)
+	apiKeyHandler.SetKongCodexContext(kongCodexContext)
 	usageRecordWorkerPool := service.NewUsageRecordWorkerPool(configConfig)
 	userMsgQueueCache := repository.NewUserMsgQueueCache(redisClient)
 	userMessageQueueService := service.ProvideUserMessageQueueService(userMsgQueueCache, rpmCache, configConfig)

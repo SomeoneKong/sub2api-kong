@@ -226,10 +226,17 @@ func (h *OpenAIGatewayHandler) writeLocalCodexModelsFallback(c *gin.Context, gro
 
 // writeCodexModelsResponse writes the manifest response.
 //
-// [kong] 目录的唯一写出点：折算上下文窗口、按最终正文判 304 再写。不登记 ETag 的对应关系：对外目录由版本存档选出，
-// 与处理请求的那个账号的目录未必同源，按分组换算会把对不上的 ETag 告诉客户端；不登记时 codex.response.metadata
-// 里的 x-models-etag 被去掉，客户端按自己的目录缓存时限刷新。
+// [kong] 目录的唯一写出点：按这把 key 的上下文设置改写、按最终正文判 304 再写；读设置期间客户端断开就不再写。不登记
+// ETag 的对应关系：对外目录由版本存档选出、又随 key 的设置不同，按分组换算会把对不上的 ETag 告诉客户端；不登记时
+// codex.response.metadata 里的 x-models-etag 被去掉，客户端按自己的目录缓存时限刷新。
 func (h *OpenAIGatewayHandler) writeCodexModelsResponse(c *gin.Context, _ *service.Group, manifest *service.OpenAIModelsResponse) {
-	service.KongFinalizeCodexModelsManifest(manifest, c.GetHeader("If-None-Match"))
+	var apiKeyID int64
+	if apiKey, ok := middleware2.GetAPIKeyFromContext(c); ok {
+		apiKeyID = apiKey.ID
+	}
+	h.gatewayService.KongFinalizeCodexModelsManifest(c.Request.Context(), manifest, c.GetHeader("If-None-Match"), apiKeyID)
+	if c.Request.Context().Err() != nil {
+		return
+	}
 	writeOpenAIModelsResponse(c, manifest)
 }
