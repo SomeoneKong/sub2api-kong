@@ -138,6 +138,9 @@ type KongFPMStatus struct {
 	Coverage         KongFPMCoverage        `json:"coverage"`
 	Accounts         []KongFPMAccountStatus `json:"accounts"`
 	Recent           []KongFPMEvent         `json:"recent"`
+	// Library 是指纹库：现行库与来源、目录里的候选与上一版、最近一次换库、启动时被拒的错误、巡测与哨兵各自的状态。
+	// 巡测本身没运行时照样返回（指纹测试不可用时为空）。
+	Library *KongFPBankStatus `json:"library,omitempty"`
 }
 
 // KongFPMCoverage 是覆盖情况。

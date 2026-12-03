@@ -1,6 +1,7 @@
 package service
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -34,6 +35,10 @@ type KongFPMTestFacts struct {
 	Parts              []KongFingerprintRunPart
 	// Threshold 是开测时的 novelty 阈值。
 	Threshold float64
+	// Unreleased 是这次测试所用指纹库的未发布类（重启补归类时取自 context.library，升级前的旧记录没有，按空）。
+	Unreleased []string
+	// LibraryDigest 是这次测试所用指纹库的摘要。
+	LibraryDigest string
 }
 
 // KongFPMEvidence 是一次测试的归类与依据。
@@ -49,6 +54,8 @@ type KongFPMEvidence struct {
 	Novelty            *float64 `json:"novelty,omitempty"`
 	// EpisodeID 是这次测试记进的那一段（没有进行中的段、也没开段时为空）。
 	EpisodeID string `json:"episode_id,omitempty"`
+	// Note 是归类的附注：重启补归类时现行库与这次测试的库不同，写"按现行库补归类"（回报名是按现行库对照的）。
+	Note string `json:"note,omitempty"`
 }
 
 // Anomaly 是否算异常。
@@ -60,9 +67,13 @@ func (e KongFPMEvidence) Anomaly() bool {
 	return false
 }
 
-// kongFPMClassify 按 §3.1 的顺序归类，命中即停；命中的全部信号都记进依据。
+// kongFPMClassify 按 §3.1 的顺序归类，命中即停；命中的全部信号都记进依据。bank 用来把回报名对到库里的模型、取难分的一对：
+// 当场归类时是这次测试的库，重启补归类时是现行库；指纹结论是否指向未发布类按 f.Unreleased 判断。
 func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvidence {
 	ev := KongFPMEvidence{TestID: f.TestID, At: f.StartedAt, FingerprintDecided: f.FingerprintDecided}
+	if f.LibraryDigest != bank.Digest() {
+		ev.Note = "按现行库补归类"
+	}
 	mismatched, reported := "", ""
 	valid := make([]float64, 0, len(f.Parts))
 	for _, p := range f.Parts {
@@ -89,6 +100,7 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 	if lunaDecided {
 		ev.Signals = append(ev.Signals, "luna")
 	}
+	unreleasedDecided := f.FingerprintDecided != "" && slices.Contains(f.Unreleased, f.FingerprintDecided)
 	if len(valid) > 0 {
 		median := kongFPMMedian(valid)
 		ev.Novelty = &median
@@ -116,6 +128,9 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 		ev.Category = KongFPMCategoryUnmeasured
 	case lunaDecided:
 		ev.Category = KongFPMCategoryDowngrade
+	case unreleasedDecided:
+		// 库里的未发布类（暂定名）：已经认出是哪一个新模型，依据里的 fingerprint:<暂定名> 就是它。
+		ev.Category = KongFPMCategorySuspectNew
 	case novelHigh:
 		ev.Category = KongFPMCategorySuspectNew
 	case f.Verdict == KongFingerprintVerdictMismatch && f.FingerprintDecided != "":
@@ -137,10 +152,11 @@ func kongFPMAnyValid(parts []KongFingerprintRunPart) bool {
 	return false
 }
 
-// kongFPMLibraryModel 按测试器的快照规则把回报名对到库里的模型；对不上返回空串。
+// kongFPMLibraryModel 按测试器的快照规则把回报名对到库里的模型；对不上返回空串。未发布类跳过：暂定名是我们起的，上游不会
+// 回报它。
 func kongFPMLibraryModel(bank *KongFingerprintBank, reported string) string {
 	for _, m := range bank.Models {
-		if kongModelSnapshotMatch(m, reported) {
+		if !bank.IsUnreleased(m) && kongModelSnapshotMatch(m, reported) {
 			return m
 		}
 	}
@@ -182,6 +198,8 @@ const (
 	KongFPMSkipNearReset        = "near_reset"
 	KongFPMSkipBusy             = "busy"
 	KongFPMSkipAccountInvalid   = "account_invalid"
+	// KongFPMSkipNotInBank：目标不在现行指纹库里，或在库里是未发布类。
+	KongFPMSkipNotInBank = "not_in_bank"
 	// KongFPMSkipStateWriteFailed：开测前的巡测状态写不进库，不开测。
 	KongFPMSkipStateWriteFailed = "state_write_failed"
 )

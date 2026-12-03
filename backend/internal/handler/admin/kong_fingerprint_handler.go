@@ -1,9 +1,11 @@
 package admin
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -19,8 +21,8 @@ import (
 // 的空闲超时不至于在那期间断开连接。
 const kongFingerprintKeepAlive = 15 * time.Second
 
-// KongFingerprintHandler 处理账号指纹测试与指纹巡测。tester 为 nil（指纹库不可用）时测试端点返回 503；巡测没开时
-// 状态端点返回 enabled: false，导出端点照常可用。
+// KongFingerprintHandler 处理账号指纹测试、换指纹库与指纹巡测。tester 为 nil（指纹库不可用）时测试与换库端点返回 503；
+// 巡测没开时状态端点返回 enabled: false，导出端点照常可用。
 type KongFingerprintHandler struct {
 	tester  *service.KongFingerprintTester
 	monitor *service.KongFingerprintMonitor
@@ -120,15 +122,111 @@ func (h *KongFingerprintHandler) Test(c *gin.Context) {
 	}
 }
 
-// MonitorStatus 返回指纹巡测的状态（设计见 DESIGN-openai-fingerprint-monitor.md §5）。
-// GET /api/v1/admin/kong/fingerprint/monitor
-func (h *KongFingerprintHandler) MonitorStatus(c *gin.Context) {
-	if h == nil || h.monitor == nil {
-		response.Success(c, service.KongFPMStatus{GeneratedAt: time.Now().UTC(), Accounts: []service.KongFPMAccountStatus{},
-			Recent: []service.KongFPMEvent{}})
+// kongFingerprintBankReloadMaxBody 是换库请求体的上限：只有一个 source 字段。
+const kongFingerprintBankReloadMaxBody = 4 << 10
+
+// kongFingerprintBankSource 解析换库请求体。省略请求体（或只有空白）时是 candidate；有请求体时必须恰好是 {"source": ...}：
+// 只有一个成员，键逐字是 source（区分大小写，重复也不行），值是字符串 candidate、prev、embedded 之一，后面没有别的内容。
+// 写错字段名、大小写不同、重复键、显式空值或类型不对的请求不能落到"批准候选"上。
+func kongFingerprintBankSource(r io.Reader) (string, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, kongFingerprintBankReloadMaxBody+1))
+	if err != nil {
+		return "", err
+	}
+	if len(raw) > kongFingerprintBankReloadMaxBody {
+		return "", errors.New("请求体过大")
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return service.KongFPBankSourceCandidate, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return "", errors.New("请求体要是一个 JSON 对象")
+	}
+	source, seen := "", false
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return "", err
+		}
+		key, _ := tok.(string)
+		switch {
+		case key != "source":
+			return "", fmt.Errorf("不认识的字段 %q", key)
+		case seen:
+			return "", errors.New("source 重复")
+		}
+		var value any
+		if err := dec.Decode(&value); err != nil {
+			return "", err
+		}
+		s, ok := value.(string)
+		if !ok {
+			return "", errors.New("source 要是字符串")
+		}
+		source, seen = s, true
+	}
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('}') {
+		return "", errors.New("请求体要是一个 JSON 对象")
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return "", errors.New("请求体只能是一个 JSON 对象")
+	}
+	switch {
+	case !seen:
+		return "", errors.New("缺少 source")
+	case source == service.KongFPBankSourceCandidate, source == service.KongFPBankSourcePrev, source == service.KongFPBankSourceEmbedded:
+		return source, nil
+	}
+	return "", service.ErrKongFPBankSource
+}
+
+// BankReload 换指纹库（设计见 DESIGN-openai-fingerprint-test.md §3）。请求体 {"source": ...}：candidate 批准目录里的 bank.next.json，
+// prev 回滚到 bank.prev.json，embedded 回到内置库；省略请求体等于 candidate。请求体不合法 400；返回换前换后的库与巡测、哨兵
+// 相对新库的状态；库本身无效 422（文件与现行库都不变），没配置外部库、配置错误或没有上一版 409。
+// POST /api/v1/admin/kong/fingerprint/bank/reload
+func (h *KongFingerprintHandler) BankReload(c *gin.Context) {
+	if h == nil || h.tester == nil {
+		response.Error(c, http.StatusServiceUnavailable, "指纹库不可用")
 		return
 	}
-	response.Success(c, h.monitor.Status())
+	source, err := kongFingerprintBankSource(c.Request.Body)
+	if err != nil {
+		response.BadRequest(c, "请求体不合法："+err.Error()+`；要么省略，要么是 {"source": "candidate" | "prev" | "embedded"}`)
+		return
+	}
+	res, err := h.tester.Banks().Reload(source)
+	var invalid *service.KongFPBankInvalidError
+	switch {
+	case errors.Is(err, service.ErrKongFPBankSource):
+		response.BadRequest(c, err.Error())
+	case errors.Is(err, service.ErrKongFPBankNotConfigured), errors.Is(err, service.ErrKongFPBankBadConfig),
+		errors.Is(err, service.ErrKongFPBankNoPrev):
+		response.Error(c, http.StatusConflict, err.Error())
+	case errors.As(err, &invalid):
+		response.Error(c, http.StatusUnprocessableEntity, err.Error())
+	case err != nil:
+		response.Error(c, http.StatusInternalServerError, err.Error())
+	default:
+		response.Success(c, res)
+	}
+}
+
+// MonitorStatus 返回指纹巡测的状态（设计见 DESIGN-openai-fingerprint-monitor.md §5），连同指纹库一块（巡测没开时照样有）。
+// GET /api/v1/admin/kong/fingerprint/monitor
+func (h *KongFingerprintHandler) MonitorStatus(c *gin.Context) {
+	var st service.KongFPMStatus
+	if h == nil || h.monitor == nil {
+		st = service.KongFPMStatus{GeneratedAt: time.Now().UTC(), Accounts: []service.KongFPMAccountStatus{},
+			Recent: []service.KongFPMEvent{}}
+	} else {
+		st = h.monitor.Status()
+	}
+	if h != nil && h.tester != nil {
+		lib := h.tester.Banks().Status()
+		st.Library = &lib
+	}
+	response.Success(c, st)
 }
 
 // Records 导出开始已超过 1 小时的测试，连同全部份，给离线分析用。按 (started_at, verification_id) 翻页：next 是下一页的
