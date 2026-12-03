@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -57,19 +58,32 @@ func kongParseCodexContextWindowRatio(value string, present bool) (float64, erro
 //
 // 调用方传给上游构建函数的 If-None-Match 必须为空：那些函数按折算前的 ETag 判 304，持有
 // 未折算正文的客户端会一直拿不到折算结果。
-func KongFinalizeCodexModelsManifest(manifest *OpenAIModelsResponse, ifNoneMatch string) {
-	kongFinalizeCodexModelsManifest(manifest, ifNoneMatch, kongCodexContextWindowRatio())
-}
-
-func kongFinalizeCodexModelsManifest(manifest *OpenAIModelsResponse, ifNoneMatch string, ratio float64) {
+//
+// apiKeyID 是已认证的 key，用来取它的 Codex 上下文设置（kong_codex_context.go）。
+func (s *OpenAIGatewayService) KongFinalizeCodexModelsManifest(ctx context.Context, manifest *OpenAIModelsResponse, ifNoneMatch string, apiKeyID int64) {
 	if manifest == nil || manifest.NotModified {
 		return
 	}
-	if ratio > 0 && len(manifest.Body) > 0 {
-		body, changed, err := kongRaiseCodexContextWindows(manifest.Body, ratio)
+	var store *KongCodexContextStore
+	if s != nil {
+		store = s.kongCodexContext
+	}
+	kongFinalizeCodexModelsManifest(manifest, ifNoneMatch, kongCodexContextWindowRatio(), store.Resolve(ctx, apiKeyID))
+}
+
+func kongFinalizeCodexModelsManifest(manifest *OpenAIModelsResponse, ifNoneMatch string, ratio float64, settings KongCodexContextSettings) {
+	if manifest == nil || manifest.NotModified {
+		return
+	}
+	if !settings.ExpandContext {
+		ratio = 0
+	}
+	rules := settings.modelRules()
+	if (ratio > 0 || len(rules) > 0) && len(manifest.Body) > 0 {
+		body, changed, err := kongRewriteCodexContext(manifest.Body, ratio, rules)
 		if err != nil {
 			// 上游构建函数已经解析过这份正文，走到这里说明结构超出预期；原样下发比拒绝整个目录好。
-			slog.Warn("codex 目录上下文窗口折算失败，原样下发", "error", err)
+			slog.Warn("codex 目录上下文设置改写失败，原样下发", "error", err)
 		} else if changed {
 			manifest.Body = body
 			manifest.ETag = codexModelsManifestBodyETag(body)
@@ -81,10 +95,12 @@ func kongFinalizeCodexModelsManifest(manifest *OpenAIModelsResponse, ifNoneMatch
 	}
 }
 
-// kongRaiseCodexContextWindows 把每个模型的 context_window 抬到 round(max_context_window × ratio)。
-// 只往上调：折算值不超过现值、或缺 context_window / max_context_window 的模型原样保留
-// （缺 context_window 时 codex 本来就以 max_context_window 为窗口）。
-func kongRaiseCodexContextWindows(body []byte, ratio float64) ([]byte, bool, error) {
+// kongRewriteCodexContext 依次做两件事：
+//   - 抬窗口：把每个模型的 context_window 抬到 round(max_context_window × ratio)。只往上调：折算值不超过
+//     现值、或缺 context_window / max_context_window 的模型原样保留（缺 context_window 时 codex 本来就以
+//     max_context_window 为窗口）。ratio 为 0 不抬。
+//   - 按模型单独设置：rules 里列出的模型，窗口与压缩位置各自写入，盖过前一步。
+func kongRewriteCodexContext(body []byte, ratio float64, rules map[string]KongCodexContextModel) ([]byte, bool, error) {
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(body, &envelope); err != nil {
 		return nil, false, fmt.Errorf("decode manifest: %w", err)
@@ -104,20 +120,28 @@ func kongRaiseCodexContextWindows(body []byte, ratio float64) ([]byte, bool, err
 		if err := json.Unmarshal(rawModel, &model); err != nil || model == nil {
 			continue
 		}
-		window, ok := kongJSONInt64(model["context_window"])
-		if !ok {
+		window, hasWindow := kongJSONInt64(model["context_window"])
+		maxWindow, hasMax := kongJSONInt64(model["max_context_window"])
+		hasMax = hasMax && maxWindow > 0
+		edited := false
+		if ratio > 0 && hasWindow && hasMax {
+			// ratio ≤ 1 且 max 是整数，四舍五入不会越过 max。
+			if target := int64(math.Round(float64(maxWindow) * ratio)); target > window {
+				model["context_window"] = json.RawMessage(strconv.FormatInt(target, 10))
+				edited = true
+			}
+		}
+		if rule, ok := rules[kongJSONString(model["slug"])]; ok {
+			if value, ok := kongCodexOverrideWindow(rule.ContextWindow, window, hasWindow, maxWindow, hasMax); ok {
+				edited = kongSetJSONInt64(model, "context_window", value) || edited
+			}
+			if rule.CompactLimit != nil {
+				edited = kongSetJSONInt64(model, "auto_compact_token_limit", *rule.CompactLimit) || edited
+			}
+		}
+		if !edited {
 			continue
 		}
-		maxWindow, ok := kongJSONInt64(model["max_context_window"])
-		if !ok || maxWindow <= 0 {
-			continue
-		}
-		// ratio ≤ 1 且 max 是整数，四舍五入不会越过 max。
-		target := int64(math.Round(float64(maxWindow) * ratio))
-		if target <= window {
-			continue
-		}
-		model["context_window"] = json.RawMessage(strconv.FormatInt(target, 10))
 		encoded, err := json.Marshal(model)
 		if err != nil {
 			return nil, false, fmt.Errorf("encode model: %w", err)
@@ -139,6 +163,39 @@ func kongRaiseCodexContextWindows(body []byte, ratio float64) ([]byte, bool, err
 		return nil, false, fmt.Errorf("encode manifest: %w", err)
 	}
 	return updated, true, nil
+}
+
+// kongCodexOverrideWindow 给出按模型设置的窗口实际要写的值。有上限时取两者中小的；没有上限时只接受比原窗口小的值；
+// 连原窗口也没有时不写。window 是抬高之前的原窗口。
+func kongCodexOverrideWindow(want *int64, window int64, hasWindow bool, maxWindow int64, hasMax bool) (int64, bool) {
+	switch {
+	case want == nil:
+		return 0, false
+	case hasMax:
+		return min(*want, maxWindow), true
+	case hasWindow && *want < window:
+		return *want, true
+	default:
+		return 0, false
+	}
+}
+
+// kongSetJSONInt64 写整数字段，返回值是否与原来不同。
+func kongSetJSONInt64(model map[string]json.RawMessage, field string, value int64) bool {
+	if current, ok := kongJSONInt64(model[field]); ok && current == value {
+		return false
+	}
+	model[field] = json.RawMessage(strconv.FormatInt(value, 10))
+	return true
+}
+
+// kongJSONString 读取字符串字段；缺失或不是字符串时返回空串。
+func kongJSONString(raw json.RawMessage) string {
+	var value string
+	if len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	return value
 }
 
 // kongJSONInt64 读取整数字段；缺失、null 或非整数都返回 false。

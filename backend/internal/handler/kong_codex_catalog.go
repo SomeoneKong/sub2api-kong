@@ -11,7 +11,7 @@ import (
 
 // kongServeCodexCatalog 在调度器分支取版本存档的对外版本（DESIGN-codex-catalog-consensus.md）。
 // served 为 true 表示响应已写出；否则返回给原调度循环用的回退句柄，nil 表示这个请求不纳管。
-// 对外版本是独立副本，照原样经分组合并与窗口折算后写出。start 是请求进入 handler 的时刻。
+// 对外版本是独立副本，照原样经分组合并与按这把 key 的上下文设置改写后写出。start 是请求进入 handler 的时刻。
 func (h *OpenAIGatewayHandler) kongServeCodexCatalog(c *gin.Context, group *service.Group, start time.Time) (*service.KongCodexCatalogFallback, bool) {
 	ctx := c.Request.Context()
 	result := h.gatewayService.KongServeCodexCatalog(ctx, group, c.Query("client_version"), start)
