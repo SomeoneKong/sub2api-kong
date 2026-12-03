@@ -21,6 +21,8 @@ import (
 // APIKeyHandler handles API key-related requests
 type APIKeyHandler struct {
 	apiKeyService *service.APIKeyService
+	// [kong] key 的 Codex 上下文设置
+	kongCodexContext *service.KongCodexContextStore
 }
 
 // NewAPIKeyHandler creates a new APIKeyHandler
@@ -44,6 +46,9 @@ type CreateAPIKeyRequest struct {
 	RateLimit5h *float64 `json:"rate_limit_5h"`
 	RateLimit1d *float64 `json:"rate_limit_1d"`
 	RateLimit7d *float64 `json:"rate_limit_7d"`
+
+	// [kong] 不带 = 默认设置；omitempty 让不带它的请求与旧版本算出同样的幂等指纹
+	CodexContext *service.KongCodexContextSettings `json:"codex_context,omitempty"`
 }
 
 // UpdateAPIKeyRequest represents the update API key request payload
@@ -62,6 +67,8 @@ type UpdateAPIKeyRequest struct {
 	RateLimit1d         *float64 `json:"rate_limit_1d"`
 	RateLimit7d         *float64 `json:"rate_limit_7d"`
 	ResetRateLimitUsage *bool    `json:"reset_rate_limit_usage"` // 重置限速用量
+
+	CodexContext *service.KongCodexContextSettings `json:"codex_context"` // [kong] 不带 = 不改
 }
 
 func validAPIKeyLimit(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 }
@@ -195,6 +202,10 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: numeric limits must be finite and non-negative, and expires_in_days must be greater than zero")
 		return
 	}
+	if err := h.kongCheckCodexContext(req.CodexContext); err != nil { // [kong]
+		response.ErrorFrom(c, err)
+		return
+	}
 
 	svcReq := service.CreateAPIKeyRequest{
 		Name:          req.Name,
@@ -222,7 +233,7 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		return dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")), nil
+		return h.kongCreatedAPIKeyResponse(ctx, dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")), req.CodexContext), nil // [kong]
 	})
 }
 
@@ -248,6 +259,10 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 	}
 	if err := validateAPIKeyUpdateRequest(req); err != nil {
 		response.BadRequest(c, "Invalid request: numeric limits must be finite and non-negative")
+		return
+	}
+	if err := h.kongCheckCodexContext(req.CodexContext); err != nil { // [kong]
+		response.ErrorFrom(c, err)
 		return
 	}
 
@@ -286,6 +301,10 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 
 	key, err := h.apiKeyService.Update(c.Request.Context(), keyID, subject.UserID, svcReq)
 	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if err := h.kongSaveUpdatedCodexContext(c.Request.Context(), keyID, req.CodexContext); err != nil { // [kong]
 		response.ErrorFrom(c, err)
 		return
 	}
