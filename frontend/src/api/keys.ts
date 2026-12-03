@@ -65,9 +65,10 @@ export async function create(
   ipBlacklist?: string[],
   quota?: number,
   expiresInDays?: number,
-  rateLimitData?: { rate_limit_5h?: number; rate_limit_1d?: number; rate_limit_7d?: number }
-): Promise<ApiKey> {
-  const payload: CreateApiKeyRequest = { name }
+  rateLimitData?: { rate_limit_5h?: number; rate_limit_1d?: number; rate_limit_7d?: number },
+  kongExtra?: Pick<CreateApiKeyRequest, 'codex_context'> // [kong]
+): Promise<ApiKey & { codex_context_not_saved?: boolean }> {
+  const payload: CreateApiKeyRequest = { name, ...kongExtra }
   if (groupId !== undefined) {
     payload.group_id = groupId
   }
@@ -96,7 +97,7 @@ export async function create(
     payload.rate_limit_7d = rateLimitData.rate_limit_7d
   }
 
-  const { data } = await apiClient.post<ApiKey>('/keys', payload)
+  const { data } = await apiClient.post<ApiKey & { codex_context_not_saved?: boolean }>('/keys', payload)
   return data
 }
 

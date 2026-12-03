@@ -989,6 +989,14 @@
             </div>
           </div>
         </div>
+
+        <!-- [kong] Codex 客户端的上下文设置 -->
+        <CodexContextField
+          v-if="showCreateModal || showEditModal"
+          :key="showEditModal ? `edit-${selectedKey?.id}` : 'create'"
+          ref="codexContextField"
+          :key-id="showEditModal ? (selectedKey?.id ?? null) : null"
+        />
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -1239,6 +1247,8 @@ import { formatDateTime } from '@/utils/format'
 import { maskApiKey } from '@/utils/maskApiKey'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
+import CodexContextField from '@/features/codex-context/CodexContextField.vue' // [kong]
+import { codexContextErrorKey } from '@/features/codex-context/codexContext' // [kong]
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import {
   CC_SWITCH_USAGE_SCRIPT,
@@ -1439,6 +1449,7 @@ const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance 
   }
 }
 
+const codexContextField = ref<InstanceType<typeof CodexContextField> | null>(null) // [kong]
 const formData = ref({
   name: '',
   group_id: null as number | null,
@@ -1835,6 +1846,14 @@ const handleSubmit = async () => {
     }
   }
 
+  // [kong] Codex 上下文设置填写有误时不提交
+  const codexContextProblem = codexContextField.value?.validate()
+  if (codexContextProblem) {
+    appStore.showError(codexContextProblem)
+    return
+  }
+  const codexContextPayload = codexContextField.value?.payload() ?? {}
+
   // Parse IP lists only if IP restriction is enabled
   const parseIPList = (text: string): string[] =>
     text.split('\n').map(ip => ip.trim()).filter(ip => ip.length > 0)
@@ -1883,6 +1902,7 @@ const handleSubmit = async () => {
         rate_limit_5h: rateLimitData.rate_limit_5h,
         rate_limit_1d: rateLimitData.rate_limit_1d,
         rate_limit_7d: rateLimitData.rate_limit_7d,
+        ...codexContextPayload,
       }
       if (shouldSubmitEditStatus(selectedKey.value, formData.value.status)) {
         updates.status = formData.value.status
@@ -1891,7 +1911,7 @@ const handleSubmit = async () => {
       appStore.showSuccess(t('keys.keyUpdatedSuccess'))
     } else {
       const customKey = formData.value.use_custom_key ? formData.value.custom_key : undefined
-      await keysAPI.create(
+      const created = await keysAPI.create(
         formData.value.name,
         formData.value.group_id,
         customKey,
@@ -1899,9 +1919,13 @@ const handleSubmit = async () => {
         ipBlacklist,
         quota,
         expiresInDays,
-        rateLimitData
+        rateLimitData,
+        codexContextPayload
       )
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
+      if (created?.codex_context_not_saved) {
+        appStore.showWarning(t('keys.codexContext.createdNotSaved')) // [kong]
+      }
       // Only advance tour if active, on submit step, and creation succeeded
       if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
         onboardingStore.nextStep(500)
@@ -1910,7 +1934,8 @@ const handleSubmit = async () => {
     closeModals()
     loadApiKeys()
   } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
+    const codexContextError = codexContextErrorKey(error) // [kong]
+    const errorMsg = error.response?.data?.detail || (codexContextError && t(codexContextError)) || t('keys.failedToSave')
     appStore.showError(errorMsg)
     // Don't advance tour on error
   } finally {

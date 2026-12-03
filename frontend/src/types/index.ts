@@ -778,6 +778,12 @@ export interface ApiKey {
   reset_7d_at: string | null
 }
 
+/** API key 的 Codex 客户端上下文设置（fork 专有）。 */
+export interface CodexContextSettings {
+  expand_context: boolean
+  models: Array<{ model: string; context_window?: number; compact_limit?: number }>
+}
+
 export interface CreateApiKeyRequest {
   name: string
   group_id?: number | null
@@ -789,6 +795,7 @@ export interface CreateApiKeyRequest {
   rate_limit_5h?: number
   rate_limit_1d?: number
   rate_limit_7d?: number
+  codex_context?: CodexContextSettings // [kong] 不带 = 默认设置
 }
 
 export interface UpdateApiKeyRequest {
@@ -804,6 +811,7 @@ export interface UpdateApiKeyRequest {
   rate_limit_1d?: number
   rate_limit_7d?: number
   reset_rate_limit_usage?: boolean
+  codex_context?: CodexContextSettings // [kong] 不带 = 不改
 }
 
 export interface CreateGroupRequest {
