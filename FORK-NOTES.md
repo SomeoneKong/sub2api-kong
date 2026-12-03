@@ -13,7 +13,8 @@
 - **codex 票的被动观测**（收票与请求特征，设计见 `DESIGN-codex-ticket.md`）
 - **OpenAI 账号指纹测试**（设计见 `DESIGN-openai-fingerprint-test.md`）
 - **OpenAI 账号消耗节奏**（旧版选号的重排，设计见 `DESIGN-openai-account-pace.md`）
-- **Codex 模型目录的上下文窗口折算**（见下文挂点一节）
+- **Codex 模型目录的上下文窗口折算，以及按 key 的 Codex 客户端设置**（窗口要不要抬、按模型的窗口与自动压缩位置，
+  设计见 `DESIGN-codex-compact-limit.md`，挂点见下文）
 - **Codex 模型目录的版本存档与多数对外**（目录全文按版本存档，对外版本由分组内最高一档账号的观测计票决定，
   设计见 `DESIGN-codex-catalog-consensus.md`）
 - **发往官方 ChatGPT 后端的请求体 zstd 压缩**（省出站流量，见下文挂点一节）
@@ -193,24 +194,37 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 
 ### Codex 模型目录的上下文窗口折算
 
-- **挂在 `CodexModels` 的每个写出口**。上游目录的 `max_context_window` 在 codex 里是「配置覆盖允许的上限」，网关按
+- **挂在 `writeCodexModelsResponse`**。上游目录的 `max_context_window` 在 codex 里是「配置覆盖允许的上限」，网关按
   它 × 比例抬高 `context_window`（只往上调），客户端就不必各自配 `model_context_window` 或钉本地目录。handler
-  的固定账号、分组配置、调度三条分支与版本存档的出口各自写响应，每处写出前都调 `KongFinalizeCodexModelsManifest`；传给上游构建
-  函数的 If-None-Match 一律为空串，304 由它按折算后的 ETag 判定——否则持有折算前 ETag 的客户端永远拿不到折算结
-  果。rebase 时上游若新增写出分支，要一并接上。
+  的固定账号、分组配置、调度三条分支、上游的本地兜底与版本存档都经这个函数写出，函数体换成收尾
+  （`KongFinalizeCodexModelsManifest`）再写；传给上游构建函数的 If-None-Match 一律为空串，304 由它按折算后的 ETag
+  判定——否则持有折算前 ETag 的客户端永远拿不到折算结果。rebase 时上游若新增不经这个函数的写出分支，或新增传
+  If-None-Match 的构建函数，要一并接上。
+- **不登记目录 ETag 的对应关系**：上游按分组记住"上游目录 ETag → 对外目录 ETag"，据此改写 WS 的 `codex.response.metadata`
+  事件里的 `x-models-etag`，查不到就去掉这个头。本 fork 的对外目录由版本存档选出、又随 key 的设置不同，一个分组对不上一个
+  ETag，所以原来登记的那行不保留，这个头总是被去掉，客户端按自己的目录缓存时限（5 分钟）刷新。
 - **开关**：环境变量 `KONG_CODEX_CONTEXT_WINDOW_RATIO`，不设置为 1（取 max），0 关闭，写错则关闭并记错误日志。
+- **按 key 的 Codex 客户端设置**（设计见 `DESIGN-codex-compact-limit.md`）：收尾函数按已认证 key 的 ID 取设置（`kong_codex_context.go`，
+  表 `kong_api_key_codex_context`，迁移 913），决定这把 key 要不要抬窗口、以及按模型写死的 `context_window` / `auto_compact_token_limit`。
+  没有设置或等于默认时结果与只抬窗口逐字节一致。key 由写出函数从请求上下文取，各分支不必传。
+  其他平台分组的目录由 `GatewayHandler.CodexModels` 生成，不经收尾函数，本功能不接。
+- **设置随新建、更新 key 的请求保存**：`api_key_handler.go` 的两个请求结构各多一个可选字段 `codex_context`，Create / Update 里
+  各有一处校验（在原有保存之前）和一处写入（在原有保存之后），另有一条读取路由 `GET /keys/:id/codex-context`；rebase 时上游改这两个函数
+  要保持这个次序。前端在 `KeysView.vue` 的 key 弹窗末尾加一节（`features/codex-context/`），提交时把改动并进同一次请求。
+- **装配**（`wire_gen.go`）：目录存档之后建 `KongCodexContextStore`，`SetKongCodexContext` 分别给网关服务与 `apiKeyHandler`。
 
 ### Codex 模型目录的版本存档
 
-- **挂在 `CodexModels` 的调度器分支，四处**。函数开头一行记入口时刻（冷启动预算的起点）；循环之前一处 `kongServeCodexCatalog`：选得出对外版本就照原样合并、
+- **挂在 `CodexModels` 的调度器分支**。函数开头一行记入口时刻（冷启动预算的起点）；循环之前一处 `kongServeCodexCatalog`：选得出对外版本就照原样合并、
   折算、写出（`handler/kong_codex_catalog.go`），选不出就把回退句柄交给循环；循环里的拉取换成
   `KongFetchCodexModelsManifest`，纳管账号（合格的 OAuth 账号）经组件的准入与任务，冷却中又没有观测时返回
-  "排除"，循环排除它继续选号、不计换号次数，其余账号照原样拉取。另有 `fetchCachedOpenAIModels` 函数头一行：
+  "排除"，循环排除它继续选号、不计换号次数，其余账号照原样拉取。上游的本地兜底目录（`writeLocalCodexModelsFallback`）
+  在这次请求试过纳管账号时不用（`kongManaged`，冷启动问过的由 `ColdStarted` 带入），空目录也照样报错，理由见设计 §2.5。另有 `fetchCachedOpenAIModels` 函数头一行：
   上下文带任务标记时直接调用拉取函数，不查不写账号级缓存，任务的超时与取消才管得到真实请求。
 - **资格口径复用旧版选号**：投票人与采样候选取 `listSchedulableAccounts` 经
   `resolveFreshSchedulableOpenAIAccountBeforeProfit`（空模型名、额度自动暂停上下文），再补分组归属
   （`openAIAccountMatchesSchedulingGroup`）与分组隐私要求两项，任务开始前用
-  `recheckSelectedOpenAIAccountFromDBBeforeProfit` 复核再 `hydrateSelectedAccount`。上游改这几处的过滤时自动跟随；
+  `recheckSelectedOpenAIAccountFromDBBeforeProfit` 复核再经 `schedulerSnapshot.hydrateSelectedAccount` 补全。上游改这几处的过滤时自动跟随；
   上游若在读库复核里新增检查项，候选筛选要同步补上，否则不合格账号会占据最高档。
 - **rebase 时复核**：上游若在调度器分支新增拉取点或改了换号计数，要经同一个挂点；若给 `fetchCachedOpenAIModels`
   加了新的缓存层或后台刷新，确认任务标记仍让拉取直接打到上游；若开始改写 OAuth 账号的上游清单（现在是原样透传），
