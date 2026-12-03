@@ -13,7 +13,8 @@
 - **codex 票的被动观测**（收票与请求特征，设计见 `DESIGN-codex-ticket.md`）
 - **OpenAI 账号指纹测试**（设计见 `DESIGN-openai-fingerprint-test.md`）
 - **OpenAI 账号消耗节奏**（旧版选号的重排，设计见 `DESIGN-openai-account-pace.md`）
-- **Codex 模型目录的上下文窗口折算**（见下文挂点一节）
+- **Codex 模型目录的上下文窗口折算，以及按 key 的 Codex 客户端设置**（窗口要不要抬、按模型的窗口与自动压缩位置，
+  设计见 `DESIGN-codex-compact-limit.md`，挂点见下文）
 - **Codex 模型目录的版本存档与多数对外**（目录全文按版本存档，对外版本由分组内最高一档账号的观测计票决定，
   设计见 `DESIGN-codex-catalog-consensus.md`）
 - **发往官方 ChatGPT 后端的请求体 zstd 压缩**（省出站流量，见下文挂点一节）
@@ -182,10 +183,18 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 
 - **挂在 `CodexModels` 的每个写出口**。上游目录的 `max_context_window` 在 codex 里是「配置覆盖允许的上限」，网关按
   它 × 比例抬高 `context_window`（只往上调），客户端就不必各自配 `model_context_window` 或钉本地目录。handler
-  的固定账号、分组配置、调度三条分支与版本存档的出口各自写响应，每处写出前都调 `KongFinalizeCodexModelsManifest`；传给上游构建
+  的固定账号、分组配置、调度三条分支与版本存档的出口各自写响应，每处都经 `kongWriteCodexModels` 收尾并写出（里面调 `KongFinalizeCodexModelsManifest`）；传给上游构建
   函数的 If-None-Match 一律为空串，304 由它按折算后的 ETag 判定——否则持有折算前 ETag 的客户端永远拿不到折算结
   果。rebase 时上游若新增写出分支，要一并接上。
 - **开关**：环境变量 `KONG_CODEX_CONTEXT_WINDOW_RATIO`，不设置为 1（取 max），0 关闭，写错则关闭并记错误日志。
+- **按 key 的 Codex 客户端设置**（设计见 `DESIGN-codex-compact-limit.md`）：收尾函数按已认证 key 的 ID 取设置（`kong_codex_context.go`，
+  表 `kong_api_key_codex_context`，迁移 913），决定这把 key 要不要抬窗口、以及按模型写死的 `context_window` / `auto_compact_token_limit`。
+  没有设置或等于默认时结果与只抬窗口逐字节一致。四个写出点都要传 `apiKey.ID`，漏传的分支会按默认处理、不报错。
+  其他平台分组的目录由 `GatewayHandler.CodexModels` 生成，不经收尾函数，本功能不接。
+- **设置随新建、更新 key 的请求保存**：`api_key_handler.go` 的两个请求结构各多一个可选字段 `codex_context`，Create / Update 里
+  各有一处校验（在原有保存之前）和一处写入（在原有保存之后），另有一条读取路由 `GET /keys/:id/codex-context`；rebase 时上游改这两个函数
+  要保持这个次序。前端在 `KeysView.vue` 的 key 弹窗末尾加一节（`features/codex-context/`），提交时把改动并进同一次请求。
+- **装配**（`wire_gen.go`）：目录存档之后建 `KongCodexContextStore`，`SetKongCodexContext` 分别给网关服务与 `apiKeyHandler`。
 
 ### Codex 模型目录的版本存档
 
