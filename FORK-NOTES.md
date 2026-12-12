@@ -122,6 +122,19 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 - **透传主循环经心跳安装前取得的 writer（`w`）写出**，这种写法不会自动停拍：不经 `c.Writer` 的写出之前都要先 `stopKeepalive()`。
   上游在透传里新增这类写出点时照此处理。
 
+### 可提给上游的推理档位记录修正
+
+用量记录里的推理档位取实际生效的值。两个提交只改上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之
+删除。
+
+- **两列的含义**：`reasoning_effort` 是发往上游、实际生效的档位，以 input 里最后一条 `configuration_update` 为准；GPT-6.3
+  持久推理在报文里是 `disabled`，记成 `persistent`。`requested_reasoning_effort` 是客户端要的档位；Codex 的 Ultra 在报文里只是
+  xhigh 或 max，从 `X-Codex-Turn-Metadata` 头认出，记成 `ultra`（只覆盖 HTTP 入口）。
+- **只用于记录、按档位计费的倍率和首个输出超时的取值，不写回请求体**：倍率看的是 `reasoning_effort`（实际生效的档位），Ultra 不影响。上游不认 `persistent` 这个值。归一化函数（`normalizeOpenAIReasoningEffortForModel`
+  等）同时用于协议转换，不能在那里改。上游新增取档位来记录的位置时，用 `extractOpenAIReasoningEffort*` 与
+  `CanonicalRequestedReasoningEffort*`。
+- **响应回显的档位不能当来源**：会话中途改档后，上游回显的仍是顶层字段的值。
+
 ### codex 票的被动观测
 
 - **HTTP 的票观测挂在 `doOpenAIUpstream`，不挂在各业务分支**。那是全部 OpenAI **HTTP** 上游发送的汇聚点（二十来个调用
