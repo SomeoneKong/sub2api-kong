@@ -12,7 +12,7 @@ import (
 // 指纹巡测的配置（fork 专有，设计见 DESIGN-openai-fingerprint-monitor.md §8）。写错一律不启动巡测并记错误日志。
 
 const (
-	kongFPMDefaultModels   = "gpt-6.2-sol,gpt-6.2-astra"
+	kongFPMDefaultModels   = "gpt-6.2-sol,gpt-6.3-astra"
 	kongFPMDefaultInterval = 6 * time.Hour
 	kongFPMDefaultNovelty  = 0.10
 	kongFPMMinInterval     = time.Hour

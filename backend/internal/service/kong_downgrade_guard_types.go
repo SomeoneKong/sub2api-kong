@@ -142,7 +142,7 @@ type KongDowngradeGuardConfig struct {
 
 // kongGuardProbeModels 是探测与指纹确认可用的模型：票据判据在线上流量里验证过，指纹库能把它们与 luna 档分开，且它们不属于
 // luna 档。探测模型应取服务分组的主力模型，关闭前的容量检查看的是这个模型上其他账号的输出。
-var kongGuardProbeModels = map[string]bool{"gpt-6.2-astra": true, "gpt-6.2-sol": true, "gpt-6.1-sol": true, "gpt-6-astra": true}
+var kongGuardProbeModels = map[string]bool{"gpt-6.3-astra": true, "gpt-6.2-astra": true, "gpt-6.2-sol": true, "gpt-6.1-sol": true, "gpt-6-astra": true}
 
 // kongGuardLunaModels 是指纹结论里算作 luna 档的模型。
 var kongGuardLunaModels = map[string]bool{"gpt-5.6-luna": true, "gpt-6-luna": true}
@@ -155,7 +155,7 @@ func KongDowngradeGuardConfigFromEnv() (KongDowngradeGuardConfig, error) {
 		FreshAge:      3000 * time.Second,
 		ProbeBusy:     10 * time.Minute,
 		ProbeIdle:     60 * time.Minute,
-		ProbeModel:    "gpt-6.2-astra",
+		ProbeModel:    "gpt-6.3-astra",
 		TicketHoldMax: 2,
 	}
 	switch v := strings.ToLower(strings.TrimSpace(os.Getenv("KONG_DOWNGRADE_GUARD"))); v {
@@ -180,7 +180,7 @@ func KongDowngradeGuardConfigFromEnv() (KongDowngradeGuardConfig, error) {
 		cfg.ProbeModel = v
 	}
 	if !kongGuardProbeModels[cfg.ProbeModel] {
-		return cfg, fmt.Errorf("KONG_DOWNGRADE_GUARD_PROBE_MODEL=%q 只能是 gpt-6.2-astra、gpt-6.2-sol、gpt-6.1-sol 或 gpt-6-astra", cfg.ProbeModel)
+		return cfg, fmt.Errorf("KONG_DOWNGRADE_GUARD_PROBE_MODEL=%q 只能是 gpt-6.3-astra、gpt-6.2-astra、gpt-6.2-sol、gpt-6.1-sol 或 gpt-6-astra", cfg.ProbeModel)
 	}
 	return cfg, nil
 }

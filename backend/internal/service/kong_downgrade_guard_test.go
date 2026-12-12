@@ -1068,7 +1068,7 @@ func TestKongGuardConfigFromEnv(t *testing.T) {
 	t.Setenv("KONG_DOWNGRADE_GUARD_PROBE_MODEL", "")
 	t.Setenv("KONG_DOWNGRADE_GUARD_FRESH_SECONDS", "")
 	cfg, err := KongDowngradeGuardConfigFromEnv()
-	if err != nil || cfg.Mode != KongGuardModeObserve || cfg.GroupID != 0 || cfg.FreshAge != 3000*time.Second || cfg.ProbeModel != "gpt-6.2-astra" || cfg.TicketHoldMax != 2 {
+	if err != nil || cfg.Mode != KongGuardModeObserve || cfg.GroupID != 0 || cfg.FreshAge != 3000*time.Second || cfg.ProbeModel != "gpt-6.3-astra" || cfg.TicketHoldMax != 2 {
 		t.Fatalf("缺省配置 = %+v, err = %v", cfg, err)
 	}
 	t.Setenv("KONG_DOWNGRADE_GUARD", "on")
@@ -1079,7 +1079,7 @@ func TestKongGuardConfigFromEnv(t *testing.T) {
 	if err != nil || cfg.Mode != KongGuardModeOn || cfg.GroupID != 10 || cfg.FreshAge != 3000*time.Second || cfg.ProbeModel != "gpt-6-astra" {
 		t.Fatalf("配置 = %+v, err = %v", cfg, err)
 	}
-	for _, m := range []string{"gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.2-astra"} {
+	for _, m := range []string{"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.2-astra"} {
 		t.Setenv("KONG_DOWNGRADE_GUARD_PROBE_MODEL", m)
 		if cfg, err := KongDowngradeGuardConfigFromEnv(); err != nil || cfg.ProbeModel != m {
 			t.Errorf("探测模型 %s 应被接受：%+v, %v", m, cfg, err)
