@@ -833,10 +833,19 @@ func adminUpstreamReasoningEffort(l *service.UsageLog) *string {
 		return nil
 	}
 	requested := userFacingReasoningEffort(l)
-	if requested != nil && service.NormalizeMaxReasoningEffort(*requested) == service.NormalizeMaxReasoningEffort(forwarded) {
+	if requested != nil && reasoningEffortsEqual(*requested, forwarded) {
 		return nil
 	}
 	return &forwarded
+}
+
+// reasoningEffortsEqual also compares values the policy scale does not know,
+// such as "ultra" and "persistent".
+func reasoningEffortsEqual(a, b string) bool {
+	if normalized := service.NormalizeMaxReasoningEffort(a); normalized != "" {
+		return normalized == service.NormalizeMaxReasoningEffort(b)
+	}
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
 }
 
 func derefString(value *string) string {

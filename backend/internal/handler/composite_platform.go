@@ -161,22 +161,31 @@ func bindRequestedReasoningEffort(c *gin.Context, body []byte, model string) {
 	if c == nil || c.Request == nil {
 		return
 	}
-	effort := service.CanonicalRequestedReasoningEffort(body, model)
-	if effort == nil {
-		return
-	}
-	c.Request = c.Request.WithContext(service.WithRequestedReasoningEffort(c.Request.Context(), *effort))
+	stampRequestedReasoningEffort(c, service.CanonicalRequestedReasoningEffort(body, model))
 }
 
 func bindRequestedReasoningEffortWithFields(c *gin.Context, body []byte, model, reasoningEffort, reasoningEffortTop, outputConfigEffort string) {
 	if c == nil || c.Request == nil {
 		return
 	}
-	effort := service.CanonicalRequestedReasoningEffortWithFields(body, reasoningEffort, reasoningEffortTop, outputConfigEffort, model)
-	if effort == nil {
+	stampRequestedReasoningEffort(c, service.CanonicalRequestedReasoningEffortWithFields(body, reasoningEffort, reasoningEffortTop, outputConfigEffort, model))
+}
+
+// stampRequestedReasoningEffort stores the requested effort for usage records.
+// Codex sends its Ultra mode as a plain xhigh or max effort (the model catalog
+// decides which) and names the selected mode only in its turn metadata header.
+func stampRequestedReasoningEffort(c *gin.Context, effort *string) {
+	requested := ""
+	if effort != nil {
+		requested = *effort
+	}
+	if gjson.Get(c.GetHeader("X-Codex-Turn-Metadata"), "reasoning_effort").String() == "ultra" {
+		requested = "ultra"
+	}
+	if requested == "" {
 		return
 	}
-	c.Request = c.Request.WithContext(service.WithRequestedReasoningEffort(c.Request.Context(), *effort))
+	c.Request = c.Request.WithContext(service.WithRequestedReasoningEffort(c.Request.Context(), requested))
 }
 
 func stampOpenAIRequestedReasoningEffort(result *service.OpenAIForwardResult, c *gin.Context) {

@@ -398,3 +398,25 @@ func TestUsageLogApplyResponseModel(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminUpstreamReasoningEffortComparesModesOutsideThePolicyScale(t *testing.T) {
+	tests := []struct {
+		requested, forwarded string
+		shown                bool
+	}{
+		{"ultra", "xhigh", true},
+		{"ultra", "persistent", true},
+		{"persistent", "high", true},
+		{"persistent", "persistent", false},
+		{"x-high", "xhigh", false},
+	}
+	for _, tt := range tests {
+		got := adminUpstreamReasoningEffort(&service.UsageLog{RequestedReasoningEffort: &tt.requested, ReasoningEffort: &tt.forwarded})
+		if !tt.shown {
+			require.Nil(t, got, tt.requested)
+			continue
+		}
+		require.NotNil(t, got, tt.requested)
+		require.Equal(t, tt.forwarded, *got)
+	}
+}
