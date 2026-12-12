@@ -257,6 +257,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	if policyModel == "" {
 		policyModel = reqModel
 	}
+	effortModel := reqModel
 	if cappedBody, changed, ceilingErr := enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, policyModel, body); ceilingErr != nil {
 		if IsReasoningEffortPolicyDenied(ceilingErr) {
 			writeOpenAIReasoningEffortPolicyDeniedResponse(c, ceilingErr)
@@ -264,7 +265,12 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		return nil, ceilingErr
 	} else if changed {
 		body = cappedBody
-		reasoningEffort = extractOpenAIReasoningEffortFromBody(body, policyModel, reqModel)
+		reasoningEffort = ApplyThinkingEnabledFallback(
+			extractOpenAIReasoningEffortFromBody(body, policyModel, reqModel),
+			body,
+			policyModel,
+		)
+		effortModel = policyModel
 	}
 	updatedBody, policyErr := s.applyOpenAIFastPolicyToBody(ctx, account, policyModel, body)
 	if policyErr != nil {
@@ -374,6 +380,14 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		}
 		upstreamPassthroughModel = actualModel
 		beginUpstreamResponseModelObservation(c)
+		if actualModel != effortModel {
+			reasoningEffort = ApplyThinkingEnabledFallback(
+				extractOpenAIReasoningEffortFromBody(body, actualModel, reqModel),
+				body,
+				actualModel,
+			)
+			effortModel = actualModel
+		}
 		SetOpsUpstreamModel(c, actualModel)
 		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 		syncOpenAIResponsesInstructionsEcho(c, body)

@@ -170,7 +170,10 @@ func (m *openAIWSPassthroughUsageMeta) captureRequestedReasoningEffort(originalB
 	if m == nil {
 		return
 	}
-	candidates := append([]string{m.sessionRequestModel}, modelCandidates...)
+	// A frame may switch models; only one that omits the model inherits the
+	// session's.
+	frameModel := strings.TrimSpace(gjson.GetBytes(originalBody, "model").String())
+	candidates := append([]string{firstNonEmpty(frameModel, m.sessionRequestModel)}, modelCandidates...)
 	m.requestedReasoningEffort.Store(CanonicalRequestedReasoningEffort(originalBody, candidates...))
 }
 
