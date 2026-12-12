@@ -172,7 +172,7 @@ func kongFPDropModel(name string) func(b map[string]any) {
 
 func TestKongFPBankReloadCandidate(t *testing.T) {
 	d := newKongFPBankDir(t)
-	a, b := kongFPBankVariant(t, "A", nil), kongFPBankVariant(t, "B", kongFPAddModel("sol-1201", true))
+	a, b := kongFPBankVariant(t, "A", nil), kongFPBankVariant(t, "B", kongFPAddModel("sol-9901", true))
 	d.write("bank.json", a)
 	h := d.open()
 	d.write("bank.next.json", b)
@@ -183,8 +183,8 @@ func TestKongFPBankReloadCandidate(t *testing.T) {
 	require.Equal(t, KongFPBankApproved, res.Outcome)
 	require.Equal(t, kongFPDigestOf(t, a), res.Before.Digest)
 	require.Equal(t, kongFPDigestOf(t, b), res.After.Digest)
-	require.Equal(t, []string{"sol-1201"}, res.After.Unreleased)
-	require.Contains(t, res.After.Models, "sol-1201")
+	require.ElementsMatch(t, []string{"sol-1201", "sol-9901"}, res.After.Unreleased)
+	require.Contains(t, res.After.Models, "sol-9901")
 	require.Equal(t, "file:"+d.path("bank.json"), res.After.Source)
 	require.Equal(t, kongFPDigestOf(t, b), h.Current().Digest())
 	require.Nil(t, d.read("bank.next.json"), "候选改名成了现行")
@@ -422,7 +422,7 @@ func TestKongFPBankMethodCheck(t *testing.T) {
 		"计数变化": func(b map[string]any) {
 			b["counts"].(map[string]any)["pk-email"].(map[string]any)["word"].(map[string]any)["gpt-6-sol"].(map[string]any)["zzz"] = 3.0
 		},
-		"加一个未发布类": kongFPAddModel("sol-1201", true),
+		"加一个未发布类": kongFPAddModel("sol-9901", true),
 	}
 	for name, mutate := range accepted {
 		_, err := h.parseExternal(kongFPBankVariant(t, name, mutate), "test")
@@ -439,10 +439,10 @@ func TestKongFPBankUnreleasedAndLunaValidation(t *testing.T) {
 	}{
 		"缺 gpt-6-luna":   {kongFPDropModel("gpt-6-luna"), "luna 档"},
 		"缺 gpt-5.6-luna": {kongFPDropModel("gpt-5.6-luna"), "luna 档"},
-		"未发布类不在库里":       {kongFPMarkUnreleased("sol-1201"), "不是库里的模型"},
+		"未发布类不在库里":       {kongFPMarkUnreleased("sol-9901"), "不是库里的模型"},
 		"未发布类重复": {func(b map[string]any) {
-			kongFPAddModel("sol-1201", true)(b)
-			kongFPMarkUnreleased("sol-1201")(b)
+			kongFPAddModel("sol-9901", true)(b)
+			kongFPMarkUnreleased("sol-9901")(b)
 		}, "重复"},
 		"未发布类在难分的一对里":  {kongFPMarkUnreleased("gpt-6.1-sol"), "难分的一对"},
 		"未发布类是 luna 档": {kongFPMarkUnreleased("gpt-6-luna"), "luna 档"},
@@ -451,14 +451,18 @@ func TestKongFPBankUnreleasedAndLunaValidation(t *testing.T) {
 		_, err := kongParseFingerprintBank(kongFPBankVariant(t, name, c.mutate), "test")
 		require.ErrorContains(t, err, c.want, name)
 	}
-	bank := kongFPParseVariant(t, kongFPBankVariant(t, "ok", kongFPAddModel("sol-1201", true)))
-	require.True(t, bank.HasModel("sol-1201"))
-	require.True(t, bank.IsUnreleased("sol-1201"))
-	require.False(t, bank.CanTarget("sol-1201"))
+	bank := kongFPParseVariant(t, kongFPBankVariant(t, "ok", kongFPAddModel("sol-9901", true)))
+	require.True(t, bank.HasModel("sol-9901"))
+	require.True(t, bank.IsUnreleased("sol-9901"))
+	require.False(t, bank.CanTarget("sol-9901"))
 	require.True(t, bank.CanTarget("gpt-6.2-sol"))
-	require.Equal(t, []string{"sol-1201"}, bank.Version()["unreleased"])
-	require.Empty(t, kongFPTestBank(t).Unreleased(), "字段缺失等于空列表")
-	raw, err := json.Marshal(kongFPTestBank(t).Version())
+	require.ElementsMatch(t, []string{"sol-1201", "sol-9901"}, bank.Version()["unreleased"])
+	none := kongFPParseVariant(t, kongFPBankVariant(t, "none", func(b map[string]any) {
+		kongFPDropModel("sol-1201")(b)
+		delete(b, "unreleased")
+	}))
+	require.Empty(t, none.Unreleased(), "字段缺失等于空列表")
+	raw, err := json.Marshal(none.Version())
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"unreleased":[]`)
 }
@@ -719,30 +723,30 @@ func TestKongFingerprintRunKeepsBankSnapshot(t *testing.T) {
 
 func TestKongFingerprintUnreleasedNotTarget(t *testing.T) {
 	tester := newKongFPTestTester(t, &kongFPFakeUpstream{}, &kongFPFakeStore{}, kongFPFakeAccounts{1: kongFPOAuthAccount(1, nil)})
-	tester.banks.cur.Store(kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-1201", true))))
-	_, err := tester.Begin(context.Background(), 1, "sol-1201")
+	tester.banks.cur.Store(kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-9901", true))))
+	_, err := tester.Begin(context.Background(), 1, "sol-9901")
 	require.ErrorIs(t, err, ErrKongFingerprintTarget)
 	targets := tester.Targets()
-	require.Len(t, targets, 10)
+	require.Len(t, targets, 11)
 	for _, target := range targets {
-		require.NotEqual(t, "sol-1201", target.Model)
+		require.False(t, tester.banks.Current().IsUnreleased(target.Model), target.Model)
 	}
 	cfg := KongFingerprintMonitorConfig{Models: []string{"gpt-6.2-sol"}}
 	require.NoError(t, cfg.validate(tester.banks.Current()))
-	require.ErrorContains(t, KongFingerprintMonitorConfig{Models: []string{"sol-1201"}}.validate(tester.banks.Current()), "未发布类")
+	require.ErrorContains(t, KongFingerprintMonitorConfig{Models: []string{"sol-9901"}}.validate(tester.banks.Current()), "未发布类")
 	require.ErrorContains(t, KongFingerprintMonitorConfig{Models: []string{"gpt-6.3-sol"}}.validate(tester.banks.Current()), "库里没有")
 }
 
 func TestKongFPMClassifyUnreleased(t *testing.T) {
-	bank := kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-1201", true)))
+	bank := kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-9901", true)))
 	valid := KongFingerprintRunPart{Valid: true, Novelty: kongFPMPtr(0.02)}
 	facts := KongFPMTestFacts{Target: "gpt-6.2-sol", Execution: KongFingerprintExecCompleted, Verdict: KongFingerprintVerdictMismatch,
-		FingerprintDecided: "sol-1201", Parts: []KongFingerprintRunPart{valid}, Threshold: 0.10,
+		FingerprintDecided: "sol-9901", Parts: []KongFingerprintRunPart{valid}, Threshold: 0.10,
 		Unreleased: bank.Unreleased(), LibraryDigest: bank.Digest()}
 	ev := kongFPMClassify(bank, facts)
 	require.Equal(t, KongFPMCategorySuspectNew, ev.Category)
 	require.Empty(t, ev.SwitchedTo)
-	require.Contains(t, ev.Signals, "fingerprint:sol-1201")
+	require.Contains(t, ev.Signals, "fingerprint:sol-9901")
 	require.Empty(t, ev.Note, "当场归类用的就是这次测试的库")
 
 	// 旧记录没有名单，按空名单：同一个结论落到"疑似换成"。
@@ -750,7 +754,7 @@ func TestKongFPMClassifyUnreleased(t *testing.T) {
 	old.Unreleased = nil
 	ev = kongFPMClassify(bank, old)
 	require.Equal(t, KongFPMCategorySuspectSwitch, ev.Category)
-	require.Equal(t, "sol-1201", ev.SwitchedTo)
+	require.Equal(t, "sol-9901", ev.SwitchedTo)
 
 	// luna 仍在未发布类之前。
 	luna := facts
@@ -759,23 +763,23 @@ func TestKongFPMClassifyUnreleased(t *testing.T) {
 
 	// 回报名对库里的模型时跳过未发布类。
 	reported := facts
-	reported.FingerprintDecided, reported.Parts = "", []KongFingerprintRunPart{{ReportedModel: "sol-1201"}}
+	reported.FingerprintDecided, reported.Parts = "", []KongFingerprintRunPart{{ReportedModel: "sol-9901"}}
 	require.Equal(t, KongFPMCategorySuspectNew, kongFPMClassify(bank, reported).Category)
-	released := kongFPParseVariant(t, kongFPBankVariant(t, "r", kongFPAddModel("sol-1201", false)))
+	released := kongFPParseVariant(t, kongFPBankVariant(t, "r", kongFPAddModel("sol-9901", false)))
 	reported.LibraryDigest = released.Digest()
 	ev = kongFPMClassify(released, reported)
 	require.Equal(t, KongFPMCategorySuspectSwitch, ev.Category)
-	require.Equal(t, "sol-1201", ev.SwitchedTo)
+	require.Equal(t, "sol-9901", ev.SwitchedTo)
 }
 
 func TestKongFPMLiveUsesTestBank(t *testing.T) {
 	h := newKongFPMHarness(t, kongFPMAccount(1, false))
-	h.tester.bank = kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-1201", true)))
+	h.tester.bank = kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-9901", true)))
 	h.answer[kongFPMKey{1, "gpt-6.2-sol"}] = func() KongFingerprintRunSummary {
 		return KongFingerprintRunSummary{
 			Result: &KongFingerprintTestResult{Execution: KongFingerprintExecCompleted, Verdict: KongFingerprintVerdictMismatch,
-				EndReason: kongFingerprintEndConfident, Decided: "sol-1201"},
-			FingerprintDecided: "sol-1201",
+				EndReason: kongFingerprintEndConfident, Decided: "sol-9901"},
+			FingerprintDecided: "sol-9901",
 			Parts:              []KongFingerprintRunPart{{ReportedModel: "gpt-6.2-sol", Valid: true, Novelty: kongFPMPtr(0.02)}},
 		}
 	}
@@ -784,11 +788,11 @@ func TestKongFPMLiveUsesTestBank(t *testing.T) {
 	e := h.episode(1, "gpt-6.2-sol")
 	require.NotNil(t, e)
 	require.Equal(t, KongFPMCategorySuspectNew, e.LastAnomaly.Category)
-	require.Contains(t, e.LastAnomaly.Signals, "fingerprint:sol-1201")
+	require.Contains(t, e.LastAnomaly.Signals, "fingerprint:sol-9901")
 	for _, r := range h.tester.runs {
 		lib := r.context["library"].(map[string]any)
 		require.Equal(t, h.tester.bank.Digest(), lib["digest"], "context.library 是这次测试的库")
-		require.Equal(t, []string{"sol-1201"}, lib["unreleased"])
+		require.ElementsMatch(t, []string{"sol-1201", "sol-9901"}, lib["unreleased"])
 	}
 }
 
@@ -805,12 +809,12 @@ func TestKongFPMRecoverUsesRecordedUnreleased(t *testing.T) {
 		Slots: []KongFPMSlot{slot(1, "slot-1", "t-new"), slot(2, "slot-2", "t-old")}}
 	facts := func(test string) KongFPMTestFacts {
 		return KongFPMTestFacts{TestID: test, StartedAt: kongFPMT0, Target: "gpt-6.2-sol", Execution: KongFingerprintExecCompleted,
-			Verdict: KongFingerprintVerdictMismatch, FingerprintDecided: "sol-1201", Threshold: 0.10,
+			Verdict: KongFingerprintVerdictMismatch, FingerprintDecided: "sol-9901", Threshold: 0.10,
 			Parts: []KongFingerprintRunPart{{Valid: true, Novelty: kongFPMPtr(0.02)}}}
 	}
-	// t-new 用的是带 sol-1201 的外部库（现行已换回内置库）；t-old 是升级前的记录，没有名单。
+	// t-new 用的是带 sol-9901 的外部库（现行已换回内置库）；t-old 是升级前的记录，没有名单。
 	recorded := facts("t-new")
-	recorded.Unreleased, recorded.LibraryDigest = []string{"sol-1201"}, "digest-of-v6"
+	recorded.Unreleased, recorded.LibraryDigest = []string{"sol-9901"}, "digest-of-v6"
 	legacy := facts("t-old")
 	legacy.LibraryDigest = current
 	h.store.pending = []KongFPMStoredTest{{AccountID: 1, Kinds: []string{"base"}, Facts: recorded},
@@ -833,8 +837,8 @@ func TestKongGuardClassifyUnreleased(t *testing.T) {
 	done := func(decided string) *KongFingerprintTestResult {
 		return &KongFingerprintTestResult{Execution: KongFingerprintExecCompleted, Decided: decided, Verdict: KongFingerprintVerdictMismatch}
 	}
-	withSol := kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-1201", true)))
-	require.Equal(t, kongGuardFPInconclusive, kongGuardClassify(done("sol-1201"), "gpt-6.2-astra", withSol))
+	withSol := kongFPParseVariant(t, kongFPBankVariant(t, "u", kongFPAddModel("sol-9901", true)))
+	require.Equal(t, kongGuardFPInconclusive, kongGuardClassify(done("sol-9901"), "gpt-6.2-astra", withSol))
 	require.Equal(t, kongGuardFPLuna, kongGuardClassify(done("gpt-6-luna"), "gpt-6.2-astra", withSol))
 	require.Equal(t, kongGuardFPNormal, kongGuardClassify(done("gpt-6.2-sol"), "gpt-6.2-astra", withSol))
 	// 可作探测模型的模型若在这次测试的库里是未发布类，也记未确认。
@@ -844,14 +848,14 @@ func TestKongGuardClassifyUnreleased(t *testing.T) {
 	// 哨兵的确认任务拿到未发布类：未确认，保持关闭、之后重测。
 	h := newKongGuardHarness(t, KongGuardModeOn)
 	h.fp.bank = withSol
-	h.fp.decided[1] = "sol-1201"
+	h.fp.decided[1] = "sol-9901"
 	verdict, _, _ := h.g.fingerprint(kongGuardJob{accountID: 1, fp: true, purpose: kongGuardPurposeConfirm})
 	require.Equal(t, kongGuardFPInconclusive, verdict)
 
 	// 写进事件的哨兵分类单独记在 guard_verdict，不被测试器结论的 verdict 盖掉。
 	h2 := newKongGuardHarness(t, KongGuardModeObserve)
 	h2.fp.bank = withSol
-	want := map[int64][2]string{1: {"sol-1201", kongGuardFPInconclusive}, 2: {"gpt-6-luna", kongGuardFPLuna}, 3: {"gpt-6.1-sol", kongGuardFPNormal}}
+	want := map[int64][2]string{1: {"sol-9901", kongGuardFPInconclusive}, 2: {"gpt-6-luna", kongGuardFPLuna}, 3: {"gpt-6.1-sol", kongGuardFPNormal}}
 	for id, c := range want {
 		h2.fp.decided[id] = c[0]
 		h2.g.startDetect(id, 0, kongGuardPurposeObserve, 0, "observe")
