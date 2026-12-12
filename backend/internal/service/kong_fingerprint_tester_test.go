@@ -175,11 +175,17 @@ func TestKongFingerprintTargetsAreBankModels(t *testing.T) {
 	tester := newKongFPTestTester(t, &kongFPFakeUpstream{}, &kongFPFakeStore{}, kongFPFakeAccounts{})
 	targets := tester.Targets()
 	bank := tester.banks.Current()
-	if len(targets) != len(bank.Models) {
-		t.Fatalf("可测目标 = %+v，期望库里的 %v", targets, bank.Models)
+	var models []string
+	for _, model := range bank.Models {
+		if !bank.IsUnreleased(model) {
+			models = append(models, model)
+		}
+	}
+	if len(targets) != len(models) {
+		t.Fatalf("可测目标 = %+v，期望库里已发布的 %v", targets, models)
 	}
 	for i, target := range targets {
-		if target.Model != bank.Models[i] || target.DisplayName == "" {
+		if target.Model != models[i] || target.DisplayName == "" {
 			t.Errorf("第 %d 个目标 = %+v", i, target)
 		}
 	}
@@ -254,7 +260,7 @@ func TestKongFingerprintConfidentSinglePart(t *testing.T) {
 			if got.Decided != tc.decided || !strings.Contains(got.Detail, tc.decided) || len(got.Pair) != 0 {
 				t.Fatalf("结论指向 = %q（detail=%q，pair=%+v），期望 %s", got.Decided, got.Detail, got.Pair, tc.decided)
 			}
-			if len(got.Candidates) != 9 || got.Candidates[0].Model != tc.decided || got.Candidates[0].Probability < 0.95 {
+			if len(got.Candidates) != 11 || got.Candidates[0].Model != tc.decided || got.Candidates[0].Probability < 0.95 {
 				t.Fatalf("结论应附按概率排序的第一层分布：%+v", got.Candidates)
 			}
 			if len(up.challenges) != 1 || up.challenges[0].ID != "text-packed-v1" || up.challenges[0].Effort != "low" ||
@@ -287,7 +293,7 @@ func TestKongFingerprintConfidentSinglePart(t *testing.T) {
 			probe := store.probes[0]
 			if !probe.CountedInAverage || !probe.ParseValid || probe.PartAttribution == nil || *probe.PartAttribution != tc.decided ||
 				probe.CumProbability == nil || *probe.CumProbability < 0.95 || probe.TemperatureTier == nil || *probe.TemperatureTier != 1 ||
-				len(probe.Scores) != 10 || len(probe.SectionScores) != 10 || probe.DigitCount != 10 || probe.Digits == nil || len(probe.Digits) != 0 ||
+				len(probe.Scores) != 12 || len(probe.SectionScores) != 10 || probe.DigitCount != 10 || probe.Digits == nil || len(probe.Digits) != 0 ||
 				probe.AnswerText != kongFPGoldenText(t, tc.answer) || probe.ReportedModel != tc.reported || probe.VerifyEgress != "direct" ||
 				probe.ChallengeID != "text-packed-v1" || probe.LibraryVersion["rule_version"] != "2" || probe.LibraryVersion["digest"] == "" {
 				t.Fatalf("探测记录 = %+v", probe)
