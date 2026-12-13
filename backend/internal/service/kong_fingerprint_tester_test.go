@@ -653,3 +653,35 @@ func TestKongFingerprintSummaryMatchesStored(t *testing.T) {
 		})
 	}
 }
+
+// 哨兵的复测靠各份的首段计时：从读流的回调到测试摘要一路带到。断流的那份没有计入，也照样在摘要里，哨兵据此知道不完整。
+func TestKongFingerprintPartTimings(t *testing.T) {
+	first, total := 1200, 9000
+	cut := kongFPAnswer(t, "gpt-6-astra#0", "")
+	cut.err = errors.New("stream reset")
+	good := kongFPAnswer(t, "gpt-6-sol#0", "")
+	good.answer.TextFirstMs, good.answer.LatencyMs = &first, total
+	up := &kongFPFakeUpstream{steps: []kongFPStep{cut, good}}
+	tester := newKongFPTestTester(t, up, &kongFPFakeStore{}, kongFPFakeAccounts{1: kongFPOAuthAccount(1, nil)})
+	run, err := kongGuardTesterRunner{tester}.Begin(context.Background(), 1, kongFPTestTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := run.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	parts := run.Parts()
+	if len(parts) != 2 || parts[0].Valid || !parts[1].Valid || parts[1].TextFirstMs == nil || *parts[1].TextFirstMs != first || parts[1].LatencyMs != total {
+		t.Fatalf("摘要 = %+v", parts)
+	}
+
+	calls := 0
+	stream := "data: {\"type\":\"response.output_item.added\"}\n\n" +
+		"data: {\"type\":\"response.output_text.delta\",\"delta\":\"\"}\n\n" +
+		"data: {\"type\":\"response.output_text.delta\",\"delta\":\"a\"}\n\n" +
+		"data: {\"type\":\"response.output_text.delta\",\"delta\":\"b\"}\n\n" +
+		"data: {\"type\":\"response.completed\",\"response\":{}}\n\n"
+	if _, err := kongReadCodexSSETextNoting(strings.NewReader(stream), func() { calls++ }); err != nil || calls != 1 {
+		t.Fatalf("首段回调 %d 次，err = %v", calls, err)
+	}
+}

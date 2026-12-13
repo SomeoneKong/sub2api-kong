@@ -62,6 +62,9 @@ func (h *kongHotState) set(tier int, t *time.Time) {
 	}
 }
 
+// kongHotLevelHeavy 是重度限速的档号。
+const kongHotLevelHeavy = 2
+
 // level 是限速档：2 重度、1 轻度、0 不限速。
 func (h *kongHotState) level() int {
 	switch {
@@ -316,8 +319,17 @@ func (rt *kongPlanRuntime) hotEffect(st *kongPlanState, id int64, now time.Time)
 }
 
 // kongHotEffectOf 由计划状态与账号的节奏状态（hotState 取出的同一份）求此刻生效的热度：判断结果过期时不暂停，限速按最后
-// 一次判断继续。
+// 一次判断继续。被上游限制、复测恢复后正在减半接回的账号至少按重度（kong_downgrade_guard_restrict.go）。
 func kongHotEffectOf(st *kongPlanState, ps *kongPaceAccountState, id int64, now time.Time) kongHotEffect {
+	e := kongHotJudgedEffect(st, ps, id, now)
+	if e.Level < kongHotLevelHeavy && kongRestrictRecoveringAt(id, now) && st != nil && st.dispatch != nil && st.dispatch.GatewayRules != nil &&
+		st.dispatch.GatewayRules.Hot != nil && st.inUse(now) != KongPlanInUseLegacy {
+		e.Level, e.Rules = kongHotLevelHeavy, st.dispatch.GatewayRules.Hot
+	}
+	return e
+}
+
+func kongHotJudgedEffect(st *kongPlanState, ps *kongPaceAccountState, id int64, now time.Time) kongHotEffect {
 	if ps == nil || ps.Hot == nil || kongHotNotInEffect(st, id, now) != "" {
 		return kongHotEffect{}
 	}
@@ -615,16 +627,18 @@ type KongHotRuleView struct {
 // EffectivePaused 为假）；InEffect 为假时 NotInEffect 是原因（no_rules / legacy / observe / hot_off / exempt）。Hourly
 // 第 i 项是 (now − (i+1)h, now − ih] 的消耗（本账号百分点，含 credits 补记）。
 type KongHotAccountView struct {
-	Level           string              `json:"level"`
-	Paused          bool                `json:"paused"`
-	SafetyPaused    bool                `json:"safety_paused"`
-	LightSince      *time.Time          `json:"light_since"`
-	HeavySince      *time.Time          `json:"heavy_since"`
-	PausedSince     *time.Time          `json:"paused_since"`
-	EffectiveLevel  string              `json:"effective_level"`
-	EffectivePaused bool                `json:"effective_paused"`
-	InEffect        bool                `json:"in_effect"`
-	NotInEffect     string              `json:"not_in_effect,omitempty"`
+	Level           string     `json:"level"`
+	Paused          bool       `json:"paused"`
+	SafetyPaused    bool       `json:"safety_paused"`
+	LightSince      *time.Time `json:"light_since"`
+	HeavySince      *time.Time `json:"heavy_since"`
+	PausedSince     *time.Time `json:"paused_since"`
+	EffectiveLevel  string     `json:"effective_level"`
+	EffectivePaused bool       `json:"effective_paused"`
+	InEffect        bool       `json:"in_effect"`
+	NotInEffect     string     `json:"not_in_effect,omitempty"`
+	// RecoveringUntil 是被上游限制后减半接回的截止：在它之前 EffectiveLevel 至少是重度，与 InEffect（热度判断是否生效）无关。
+	RecoveringUntil *time.Time          `json:"recovering_until,omitempty"`
 	JudgedAt        *time.Time          `json:"judged_at"`
 	Pct24h          float64             `json:"pct_24h"`
 	Pct6h           float64             `json:"pct_6h"`
@@ -677,6 +691,9 @@ func (rt *kongPlanRuntime) hotView(st *kongPlanState, ps *kongPaceAccountState, 
 	v.NotInEffect = kongHotNotInEffect(st, account.ID, now)
 	v.InEffect = v.NotInEffect == ""
 	v.EffectiveLevel, v.EffectivePaused = kongHotLevelNames[e.Level], e.Paused
+	if m := kongRestrictRecovering.Load(); m != nil && now.Before((*m)[account.ID]) {
+		v.RecoveringUntil = kongHotTimePtr((*m)[account.ID])
+	}
 	if seg, idx := rules.segmentAt(account.ID, now); seg != nil {
 		v.Segment = &KongHotSegmentView{Index: idx, From: seg.From, To: seg.To, Label: seg.Label}
 		for _, r := range kongHotRuleSet(rules, account.ID, seg, idx) {

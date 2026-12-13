@@ -27,6 +27,8 @@ type KongUpstreamAnswer struct {
 	ReportedModel string
 	StatusCode    int
 	LatencyMs     int
+	// TextFirstMs 是从发出请求到收到第一段非空正文的毫秒数；为空表示没收到正文。
+	TextFirstMs *int
 	// OutputTokens 为空表示上游没给 usage——那是「未知」，不是「确定为 0」。
 	OutputTokens *int
 }
@@ -162,7 +164,10 @@ func (u *kongFingerprintUpstream) RunChallenge(ctx context.Context, account *Acc
 		answer.LatencyMs = int(time.Since(started).Milliseconds())
 		return answer, fmt.Errorf("挑战请求返回 %d", resp.StatusCode)
 	}
-	sse, err := kongReadCodexSSEText(resp.Body)
+	sse, err := kongReadCodexSSETextNoting(resp.Body, func() {
+		ms := int(time.Since(started).Milliseconds())
+		answer.TextFirstMs = &ms
+	})
 	answer.OutputTokens = sse.OutputTokens
 	answer.LatencyMs = int(time.Since(started).Milliseconds())
 	answer.Text = sse.Text
@@ -194,6 +199,11 @@ type kongSSEAnswer struct {
 // 表示正常结束，`response.failed` / `error` 是失败。**不吞错误**——半截的回答会被归因当成截断
 // 处理，但「流中途报错」和「模型只答了一半」是两回事，前者要能看见。
 func kongReadCodexSSEText(body io.Reader) (kongSSEAnswer, error) {
+	return kongReadCodexSSETextNoting(body, nil)
+}
+
+// kongReadCodexSSETextNoting 同 kongReadCodexSSEText，收到第一段非空正文时调用一次 onText（可以为空）。
+func kongReadCodexSSETextNoting(body io.Reader, onText func()) (kongSSEAnswer, error) {
 	var text strings.Builder
 	var outputTokens *int
 	var reportedModel string
@@ -255,6 +265,10 @@ func kongReadCodexSSEText(body io.Reader) (kongSSEAnswer, error) {
 			str, ok := delta.(string)
 			if !ok {
 				return fmt.Errorf("SSE 事件的 delta 不是字符串")
+			}
+			if str != "" && onText != nil {
+				onText()
+				onText = nil
 			}
 			// strings.Builder.WriteString 的错误恒为 nil，但 errcheck 要求显式忽略。
 			_, _ = text.WriteString(str)

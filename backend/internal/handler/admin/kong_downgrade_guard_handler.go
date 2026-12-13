@@ -56,7 +56,7 @@ func (h *KongDowngradeGuardHandler) Status(c *gin.Context) {
 	out := gin.H{
 		"state": state.State,
 		"config": gin.H{
-			"mode": cfg.Mode, "group_id": cfg.GroupID, "probe_model": cfg.ProbeModel,
+			"mode": cfg.Mode, "restrict_mode": cfg.RestrictMode, "group_id": cfg.GroupID, "probe_model": cfg.ProbeModel,
 			"fresh_seconds": int(cfg.FreshAge.Seconds()), "ticket_hold_max": cfg.TicketHoldMax,
 			"probe_busy_minutes": int(cfg.ProbeBusy.Minutes()), "probe_idle_minutes": int(cfg.ProbeIdle.Minutes()),
 		},

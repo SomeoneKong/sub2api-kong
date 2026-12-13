@@ -117,7 +117,7 @@ func (r *KongDowngradeGuardRepository) ScanUsage(ctx context.Context, since time
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, created_at, account_id, COALESCE(group_id, 0), COALESCE(api_key_id, 0),
 		       COALESCE(NULLIF(upstream_model, ''), model),
-		       COALESCE(duration_ms, 0), COALESCE(output_tokens, 0), COALESCE(session_id, ''),
+		       COALESCE(duration_ms, 0), COALESCE(output_tokens, 0), COALESCE(first_token_ms, 0), COALESCE(session_id, ''),
 		       COALESCE(kong_request_features ->> 'state_fp', ''), COALESCE(kong_request_features ->> 'reissued_fp', '')
 		FROM usage_logs
 		WHERE created_at >= $1
@@ -134,7 +134,7 @@ func (r *KongDowngradeGuardRepository) ScanUsage(ctx context.Context, since time
 	for rows.Next() {
 		var row service.KongGuardUsageRow
 		if err := rows.Scan(&row.ID, &row.CreatedAt, &row.AccountID, &row.GroupID, &row.APIKeyID, &row.Model,
-			&row.DurationMs, &row.OutputTokens, &row.SessionID, &row.StateFP, &row.ReissuedFP); err != nil {
+			&row.DurationMs, &row.OutputTokens, &row.FirstTokenMs, &row.SessionID, &row.StateFP, &row.ReissuedFP); err != nil {
 			return nil, fmt.Errorf("scan usage row: %w", err)
 		}
 		out = append(out, row)
@@ -218,6 +218,15 @@ func (r *KongDowngradeGuardRepository) UpdateHold(ctx context.Context, accountID
 // ReleaseFalseAlarm 撤销待确认阶段的关闭并写 false_alarm 事件（同一事务）。条件：持有记录的 op 仍是这一次、
 // 仍是待确认，版本未变，账号 active 且未到期。
 func (r *KongDowngradeGuardRepository) ReleaseFalseAlarm(ctx context.Context, accountID int64, op string, expectedRev int64, ev service.KongGuardEvent) (bool, error) {
+	return r.kongGuardRelease(ctx, accountID, op, service.KongGuardStageSuspect, expectedRev, ev)
+}
+
+// ReleaseRestricted 把被上游限制、复测已恢复的账号接回，并写 restrict_release 事件（同一事务）。条件同上，阶段是被限制。
+func (r *KongDowngradeGuardRepository) ReleaseRestricted(ctx context.Context, accountID int64, op string, expectedRev int64, ev service.KongGuardEvent) (bool, error) {
+	return r.kongGuardRelease(ctx, accountID, op, service.KongGuardStageRestricted, expectedRev, ev)
+}
+
+func (r *KongDowngradeGuardRepository) kongGuardRelease(ctx context.Context, accountID int64, op, stage string, expectedRev int64, ev service.KongGuardEvent) (bool, error) {
 	released := false
 	err := r.kongGuardTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `
@@ -227,11 +236,11 @@ func (r *KongDowngradeGuardRepository) ReleaseFalseAlarm(ctx context.Context, ac
 			    updated_at = now()
 			WHERE id = $1 AND deleted_at IS NULL
 			  AND extra -> '`+kongGuardHoldKey+`' ->> 'op' = $2
-			  AND extra -> '`+kongGuardHoldKey+`' ->> 'stage' = '`+service.KongGuardStageSuspect+`'
+			  AND extra -> '`+kongGuardHoldKey+`' ->> 'stage' = $4
 			  AND `+kongGuardRevSQL+` = $3
 			  AND status = 'active'
 			  AND NOT `+kongGuardExpiredSQL,
-			accountID, op, expectedRev)
+			accountID, op, expectedRev, stage)
 		if err != nil {
 			return fmt.Errorf("release account %d: %w", accountID, err)
 		}
