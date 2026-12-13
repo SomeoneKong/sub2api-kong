@@ -40,6 +40,7 @@ type kongGuardFakeStore struct {
 	lostRelease bool
 	failRecent  int // RecentEvents 接下来失败的次数
 	failScan    int // ScanUsage 接下来失败的次数
+	failUpdate  int // UpdateHold 接下来失败的次数
 }
 
 func newKongGuardFakeStore() *kongGuardFakeStore {
@@ -204,6 +205,10 @@ func (s *kongGuardFakeStore) Hold(_ context.Context, in KongGuardHoldInput) (boo
 func (s *kongGuardFakeStore) UpdateHold(_ context.Context, accountID int64, op string, expectedRev int64, patch map[string]any) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.failUpdate > 0 {
+		s.failUpdate--
+		return false, errors.New("db down")
+	}
 	fa := s.accounts[accountID]
 	h, _ := fa.acc.Extra["kong_downgrade_guard_hold"].(map[string]any)
 	if h == nil || h["op"] != op || s.rev(accountID) != expectedRev {
@@ -219,6 +224,14 @@ func (s *kongGuardFakeStore) UpdateHold(_ context.Context, accountID int64, op s
 }
 
 func (s *kongGuardFakeStore) ReleaseFalseAlarm(_ context.Context, accountID int64, op string, expectedRev int64, ev KongGuardEvent) (bool, error) {
+	return s.releaseStage(accountID, op, KongGuardStageSuspect, expectedRev, ev)
+}
+
+func (s *kongGuardFakeStore) ReleaseRestricted(_ context.Context, accountID int64, op string, expectedRev int64, ev KongGuardEvent) (bool, error) {
+	return s.releaseStage(accountID, op, KongGuardStageRestricted, expectedRev, ev)
+}
+
+func (s *kongGuardFakeStore) releaseStage(accountID int64, op, stage string, expectedRev int64, ev KongGuardEvent) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failKind[ev.Kind] {
@@ -226,7 +239,7 @@ func (s *kongGuardFakeStore) ReleaseFalseAlarm(_ context.Context, accountID int6
 	}
 	fa := s.accounts[accountID]
 	h, _ := fa.acc.Extra["kong_downgrade_guard_hold"].(map[string]any)
-	if h == nil || h["op"] != op || h["stage"] != KongGuardStageSuspect || s.rev(accountID) != expectedRev ||
+	if h == nil || h["op"] != op || h["stage"] != stage || s.rev(accountID) != expectedRev ||
 		fa.acc.Status != StatusActive || (fa.acc.AutoPauseOnExpired && fa.acc.ExpiresAt != nil && !fa.acc.ExpiresAt.After(kongGuardT0)) {
 		return false, nil
 	}
@@ -325,7 +338,9 @@ func (s *kongGuardFakeStore) ListByPlatform(_ context.Context, platform string) 
 	defer s.mu.Unlock()
 	var out []Account
 	for _, fa := range s.accounts {
-		out = append(out, *kongGuardCloneAccount(fa.acc))
+		if fa.acc.Status == StatusActive { // 与生产的查询一致
+			out = append(out, *kongGuardCloneAccount(fa.acc))
+		}
 	}
 	return out, nil
 }
@@ -335,7 +350,7 @@ func (s *kongGuardFakeStore) ListByGroup(_ context.Context, groupID int64) ([]Ac
 	defer s.mu.Unlock()
 	var out []Account
 	for _, fa := range s.accounts {
-		if fa.group {
+		if fa.group && fa.acc.Status == StatusActive {
 			out = append(out, *kongGuardCloneAccount(fa.acc))
 		}
 	}
@@ -378,6 +393,8 @@ type kongGuardFakeFP struct {
 	bank    *KongFingerprintBank // 测试用的库；为空时不认未发布类
 	runs    []int64
 	aborts  int
+	parts   map[int64][]KongFingerprintRunPart // 账号 → 每次测试各份挑战的摘要
+	onRun   func()                             // 每次测试开始时调用，模拟测试期间发生的事
 }
 
 func (f *kongGuardFakeFP) Begin(_ context.Context, accountID int64, _ string) (kongGuardFPRun, error) {
@@ -392,6 +409,12 @@ type kongGuardFakeRun struct {
 	id int64
 }
 
+func (r *kongGuardFakeRun) Parts() []KongFingerprintRunPart {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	return r.f.parts[r.id]
+}
+
 func (r *kongGuardFakeRun) Abort() {
 	r.f.mu.Lock()
 	defer r.f.mu.Unlock()
@@ -400,6 +423,9 @@ func (r *kongGuardFakeRun) Abort() {
 
 func (r *kongGuardFakeRun) Run(context.Context) (*KongFingerprintTestResult, string, *KongFingerprintBank, error) {
 	f, accountID := r.f, r.id
+	if f.onRun != nil {
+		f.onRun()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.runs = append(f.runs, accountID)

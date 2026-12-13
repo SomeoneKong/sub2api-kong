@@ -190,6 +190,7 @@ type KongFingerprintTestPart struct {
 	Cumulative   []KongFingerprintCandidateView `json:"cumulative,omitempty"`
 	Pair         []KongFingerprintCandidateView `json:"pair,omitempty"`
 	LatencyMs    int                            `json:"latency_ms,omitempty"`
+	TextFirstMs  *int                           `json:"text_first_ms,omitempty"`
 	OutputTokens *int                           `json:"output_tokens,omitempty"`
 }
 
@@ -276,6 +277,9 @@ type KongFingerprintRunPart struct {
 	// Valid 表示这一份计入了归因（拆出的题够数）。
 	Valid   bool
 	Novelty *float64
+	// TextFirstMs 是收到第一段正文的时刻、LatencyMs 是整份的耗时，都从发出请求算起；没收到正文时 TextFirstMs 为空。
+	TextFirstMs *int
+	LatencyMs   int
 }
 
 // Begin 是管理后台发起的测试，见 BeginFor。
@@ -405,6 +409,7 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 			probe.AnswerText = answer.Text
 			probe.LatencyMs, probe.OutputTokens, probe.ReportedModel = kongIntPtr(answer.LatencyMs), answer.OutputTokens, answer.ReportedModel
 			part.StatusCode, part.LatencyMs, part.OutputTokens, part.ReportedModel = answer.StatusCode, answer.LatencyMs, answer.OutputTokens, answer.ReportedModel
+			part.TextFirstMs = answer.TextFirstMs
 			if novelty, ok := bank.Novelty(answer.Text); ok {
 				probe.Novelty = &novelty
 			}
@@ -451,7 +456,8 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 		}
 		st.notePersist(t.persist(func(pctx context.Context) error { return t.store.InsertFingerprintProbe(pctx, probe) }))
 		r.summary.Parts = append(r.summary.Parts, KongFingerprintRunPart{
-			ReportedModel: probe.ReportedModel, Valid: probe.CountedInAverage, Novelty: probe.Novelty})
+			ReportedModel: probe.ReportedModel, Valid: probe.CountedInAverage, Novelty: probe.Novelty,
+			TextFirstMs: part.TextFirstMs, LatencyMs: part.LatencyMs})
 		part.SectionCount, part.Valid = probe.DigitCount, probe.CountedInAverage
 		if probe.InvalidReason != nil {
 			part.InvalidReason = *probe.InvalidReason
