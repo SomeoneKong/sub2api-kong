@@ -85,7 +85,7 @@ key 鉴权。响应信封沿用 sub2api：失败时 `reason` 是错误码，`met
 
 | 接口 | 说明 |
 |---|---|
-| `PUT /dispatch` | 发布兜底与快照。静态校验不过 400 `KONG_PLAN_INVALID`；发布停用 409 `KONG_PLAN_PUBLISH_DISABLED`；代次不同 409 `KONG_PLAN_GENERATION_MISMATCH`；序号小于现存 409 `KONG_PLAN_SEQ_STALE`；序号相同而指纹不同 409 `KONG_PLAN_SEQ_CONFLICT`，指纹相同 200 `idempotent`；新发布再查快照有效期（晚于此刻、不超过 6 小时，否则 400 `KONG_PLAN_SNAPSHOT_EXPIRY_INVALID`）与"非 OpenAI OAuth 账号不带 credits"（否则 400 `KONG_PLAN_CREDITS_NOT_OAUTH`，`metadata.account_id`）。不存在或已删除的账号照常接受（带 credits 也接受）、列进 `ignored_ids`。409 的 `metadata` 带现存的代次、启停与序号。可选的 `gateway_rules`（热账号限速的规则与余额刷新的参数，第 13.1 节）随整份发布接受或拒收；不带它时指纹与不认这个字段的版本相同 |
+| `PUT /dispatch` | 发布兜底与快照。静态校验不过 400 `KONG_PLAN_INVALID`；发布停用 409 `KONG_PLAN_PUBLISH_DISABLED`；代次不同 409 `KONG_PLAN_GENERATION_MISMATCH`；序号小于现存 409 `KONG_PLAN_SEQ_STALE`；序号相同而指纹不同 409 `KONG_PLAN_SEQ_CONFLICT`，指纹相同 200 `idempotent`；新发布再查快照有效期（晚于此刻、不超过 6 小时，否则 400 `KONG_PLAN_SNAPSHOT_EXPIRY_INVALID`）与"非 OpenAI OAuth 账号不带 credits"（否则 400 `KONG_PLAN_CREDITS_NOT_OAUTH`，`metadata.account_id`）。不存在或已删除的账号照常接受（带 credits 也接受）、列进 `ignored_ids`。409 的 `metadata` 带现存的代次、启停与序号。可选的 `gateway_rules`（热账号限速的规则、余额刷新的参数与新会话倾斜的规则，第 13.1 节）随整份发布接受或拒收；不带它时指纹与不认这个字段的版本相同 |
 | `GET /dispatch` | 最近一次接受的发布，含 `in_use`：`snapshot` / `fallback` / `legacy`（现状调度）与 `gateway_rules`；清空后对应部分为 null |
 | `GET/PUT /publish` | 发布状态。`PUT` 只由人经边车命令调：`disable` / `enable`，`clear` 为 `none` / `snapshot` / `all`（只能与 `disable` 一起），每次代次加一；代次、启停、清空同一个事务。清空不清"最近接受的序号"，清空前发出的高序号发布到达时因停用或代次不符被拒。**停用只拒收新发布，不改变所用输入**：快照用到过期，之后一直按兜底，兜底里的 credits 授权照样有效；`clear = snapshot` 之后立即按兜底；回到现状调度要 `disable` + `clear = all`。`GET` 带 `control_revision`，边车据此确认安全线已落实 |
 | `GET/PUT /control` | 人工约束，按修订号同步：小于现存 409 `KONG_PLAN_REVISION_STALE`，相同而指纹不同 409 `KONG_PLAN_REVISION_CONFLICT`（两者的 `metadata.revision` 是现存修订号），相同且指纹相同 200 `idempotent`，更大则整体替换（锁存暂停不动）。从未同步时：`shadow`、空白名单、保底 0、换算率未知、宽限 0、热度开关不关。`GET` 带 `latched_holds` 与 `released_triggers` |
@@ -104,7 +104,8 @@ key 鉴权。响应信封沿用 sub2api：失败时 `reason` 是错误码，`met
 - 条目：`id`、`tier`（`asap` / `normal` / `standby`，即尽快档 / 普通档 / 备用档）、`active`（缺省 true）、`imminent`（缺省
   false）、`admit_below.6h` / `24h`（`asap` 必须带两项且不为负，其余档不能带）、`max_sessions` / `max_concurrency`（1..64 或
   null）、`credits.level`（1..9）与 `credits.expires_at`、`paused`（计划暂停，缺省 false，为 false 时读回不写出，第 4 节）、`grace`（第一层的会话宽限，0..8，没给时读回
-  不写出；与人工约束的宽限取小，只能收紧）、`first_until`（优先承接新会话的截止，带时区的时刻，没给或为 null 时读回不写出，第 4 节）；同一列表里 `id` 不重复。兜底条目 `active` 必须为 true、`imminent` 与 `paused` 必须为 false、不能带 `grace` 与 `first_until`，`tier` 只许 `normal` / `standby`。`generation`、`seq` ≥ 1，`plan_version` ≥ 0；`fallback` 与 `snapshot.accounts`
+  不写出；与人工约束的宽限取小，只能收紧）、`first_until`（优先承接新会话的截止，带时区的时刻，没给或为 null 时读回不写出，第 4 节）、`tilt`（账号倍数 `{factor, until}`：`factor` 0.1..10，`until` 是带时区的时刻或 null，
+  只在发布里有 `gateway_rules.tilt` 时起作用，没给时读回不写出，`DESIGN-openai-account-pace.md` 第 2.7 节）；同一列表里 `id` 不重复。兜底条目 `active` 必须为 true、`imminent` 与 `paused` 必须为 false、不能带 `grace`、`first_until` 与 `tilt`，`tier` 只许 `normal` / `standby`。`generation`、`seq` ≥ 1，`plan_version` ≥ 0；`fallback` 与 `snapshot.accounts`
   必填，可为空数组；`cycle_id` 必填，不超过 128 个字符。
 - 人工约束：`credits_mode`（`on` / `shadow`）、`allow`（编号为正、不重复）、`floor` ≥ 0、`per_point`（一点合多少 credits）
   为正数或 null、`overflow_margin`（键只能是 `default` 或账号编号，取值 0..8，必须带 `default`）、`file_hold`；可选的
@@ -164,12 +165,12 @@ key 鉴权。响应信封沿用 sub2api：失败时 `reason` 是错误码，`met
    不是备用档、会话有余量（生效上限为不限时不需要计数；有限上限时计数已知且低于上限）、负载已知且并发未满的账号，有余量的位置换成前置段，
    排在所有段之前；段内不分组、不看健康，按这一轮的顺序。截止、定层与会话数取选号开始时的事实，负载按每一轮读到的。
 2. 第一层的档位组：尽快 → 普通 → 非活跃（条目 `active` 为 false）→ 备用。尽快档只在有余量段、且准入通过时成组：负载已知、
-   并发未满、近 6h 与 24h 消耗（含 credits 补记）低于条目的 `admit_below`、不视同到线；不通过的归普通组。归组依次判断：
+   并发未满、近 6h 与 24h 消耗（含 credits 补记）低于条目的 `admit_below`、不视同到线，发布里有倾斜规则时还要近期消耗没到让位线终点；不通过的归普通组。归组依次判断：
    备用档不论 `active` 都在备用组；其余 `active` 为 false 的归非活跃组（尽快档也是，不做准入）；剩下的尽快档准入通过才进
    尽快组。
-3. 组内健康：未到软线 full、负载已知、并发未满、不视同到线的在前。会话余量已由段分开，不参与健康。full 取自节奏配置的软线
-   （`soft_line_percent.full`），节奏配置文件不存在时不判 full；它须与安全线的 `soft_line` 一致，否则边车给的 `admit_below`
-   与网关的"到线"对不上。
+3. 组内健康：未到软线 full、负载已知、并发未满、不视同到线的在前。会话余量已由段分开，不参与健康。full 在发布里有倾斜规则时取其中的 `soft_line_percent`，否则取自节奏配置的软线
+   （`soft_line_percent.full`），节奏配置文件不存在时不判 full。没有倾斜规则时它须与安全线的 `soft_line` 一致，否则边车给的 `admit_below`
+   与网关的"到线"对不上；有倾斜规则时尽快档准入另看让位线，`soft_line` 只用来估单号能跑多快，两者不必一致。
 4. 健康子集里，临期在前。
 
 近 6h / 24h 消耗、软线 full 与未知标记都取自节奏状态（分钟级），不是第 3 节的实时读数；节奏推进停更时它们会逐渐放宽（第 11 节）。
@@ -406,7 +407,7 @@ Redis），登记失败就不当 credits 层用。
 
 ### 13.1 规则与契约
 
-`PUT /dispatch` 可选的 `gateway_rules`，至少写 `hot`、`balance_refresh` 之一：
+`PUT /dispatch` 可选的 `gateway_rules`，至少写 `hot`、`balance_refresh`、`tilt` 之一：
 
 ```json
 "gateway_rules": {
@@ -434,6 +435,10 @@ Redis），登记失败就不当 credits 层用。
 - `balance_refresh`：`active_min`、`recent_traffic_min`、`ready_min`（1..1440 分钟）、`near_pp`（0..100）、`concurrency`（1..8），
   语义见 13.5。
 - 不合法整份发布拒收（400 `KONG_PLAN_INVALID`，`metadata.field` 是字段路径），保留原输入。
+
+- `tilt`：可选，按所需速度倾斜新会话的规则，`strength`（0..4）、`max_boost`（1..10）与 `soft_line_percent`（`6h`、`24h` 各有
+  0 ≤ `start` < `full` ≤ 100）三项都必填，算法见 `DESIGN-openai-account-pace.md` 第 2.7 节。快照与兜底都生效，现状调度时不生效；不写时按进度差
+  分配，指纹与不认这个字段的版本相同。有规则时 `GET /accounts` 里第一层账号的视图带 `tilt`（所需速度、是否宽限期、倍数与截止），决策记录的参数里记下所用的规则。
 
 人工约束的 `hot_off`（为真时全池不做热度限速）与 `hot_exempt`（这些账号不做）只能用来关：网关执行热度的前提是发布里有
 `gateway_rules.hot`。它们随约束修订号同步，与发布无关。
@@ -471,6 +476,9 @@ Redis），登记失败就不当 credits 层用。
 - **不生效的情形**（读回的 `not_in_effect`）：发布没有 `gateway_rules.hot`（`no_rules`）、此刻是现状调度（`legacy`）、`mode` 为
   `observe`（`observe`）、人工约束 `hot_off`（`hot_off`）、账号在 `hot_exempt`（`exempt`）。快照与兜底都生效。
 - **判断过期**：判断时刻超过 5 分钟没更新时，选号不再按它暂停（`[0, 0]` 的也一样），限速按最后一次判断继续。
+- **减半接回**：被上游限制、复测恢复后刚接回的账号，24 小时内至少按重度限速，与判断出的档取较严的
+  （`DESIGN-account-downgrade-guard.md` 第 8 节）。用的是 `gateway_rules.hot` 里的重度手段；不看 `mode`、`hot_off` 与 `hot_exempt`，发布里没有
+  `gateway_rules.hot` 或此刻是现状调度时不生效。
 - **叠加**：在定层用的条目上（第 3 节），平时的值 = 条目的覆盖，没有覆盖时账号自身的设置；同一次计算里条目与热度取自同一份
   计划状态：
   - 重度：会话、并发 = min(平时, max(下限, ⌈平时 × `heavy_fraction`⌉))，下限是 `heavy_sessions` / `heavy_concurrency`（会话、并发
@@ -515,7 +523,7 @@ Redis），登记失败就不当 credits 层用。
 | `disable` + `clear = all` | 删除（同时回到现状调度） |
 | 网关重启 | 随发布从 Postgres 载入 |
 
-交接只靠一次写入：哪一边执行热度与余额刷新，由网关此刻所用的那份发布决定。带 `gateway_rules` 的发布条目里不带热度覆盖，网关
+交接只靠一次写入：哪一边执行热度与余额刷新，由网关此刻所用的那份发布决定，`hot`、`balance_refresh`、`tilt` 各看各的有没有。带 `gateway_rules.hot` 的发布条目里不带热度覆盖，网关
 执行；不带它的发布（旧边车）条目里带热度覆盖，网关在接受它的那一刻停止热度判断与余额刷新。人工约束的两个开关只用来关，不参与
 交接。回退先边车、后网关：旧网关拒收带新字段的发布与人工约束（第 2 节的严格解析），保留原输入。
 
@@ -525,6 +533,7 @@ Redis），登记失败就不当 credits 层用。
   - 判断出的名单：`level`（`none` / `light` / `heavy`）、`paused`、`safety_paused`，`light_since` / `heavy_since` / `paused_since`；
   - 此刻生效的结论：`effective_level`、`effective_paused`（不生效时都为零；判断过期时 `effective_paused` 为假、`effective_level`
     按最后一次判断）；`in_effect`，为假时 `not_in_effect`（13.4）；
+  - `recovering_until`：被上游限制后减半接回的截止（13.4），在它之前 `effective_level` 至少是重度（发布里没有热度规则、或此刻是现状调度时例外），与 `in_effect` 无关；没有时不写出；
   - `judged_at`（没有名单时为 null）；`pct_24h`、`pct_6h`；
   - `segment`（`index`、`from`、`to`、`label`；不在时段里为 null）与 `rules`（此刻的规则集合：`tier`、`window`、`enter`、`exit`、
     `source`；来源 0 是这个账号自己的默认规则）；

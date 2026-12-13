@@ -30,7 +30,7 @@
 
 ## 1. 范围
 
-**账号**：OpenAI 的 OAuth 账号（`type = oauth`，与额度页同一范围），影子账号、Agent Identity 账号除外，状态为 active。不论是否
+**账号**：OpenAI 的 OAuth 账号（`type = oauth`，与额度页同一范围），影子账号、Agent Identity 账号除外，状态为 active；正因被上游限制而静置的账号也除外（`DESIGN-account-downgrade-guard.md` 第 8 节，静置期间不发模型请求）。不论是否
 可调度、是否在服务分组：只维持订阅的 plus 账号也测，灰度可能按套餐划分。账号离开范围（删除、停用、不再是 OAuth）时，它进行中的
 异常段以"停止巡测"结束（§3.3）。
 
