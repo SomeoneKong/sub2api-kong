@@ -36,8 +36,8 @@
   `DESIGN-openai-plan-dispatch.md`）
 - **用量页的 API 密钥使用分布**（普通用户用量页按 API key 汇总的图表与它的查询端点，见下文挂点一节）
 - **API Key 项目统计页**（每个 key 的模型 × 档位分布与 token 曲线，设计见 `DESIGN-api-key-project-stats.md`）
-- **OpenAI 账号降档哨兵**（上游不认服务分组里某个账号自己刚签发的票时关掉它的调度、测指纹确认，只止损不恢复，设计见
-  `DESIGN-account-downgrade-guard.md`）
+- **OpenAI 账号降档哨兵**（上游不认服务分组里某个账号自己刚签发的票时关掉它的调度、测指纹确认，只止损不恢复；账号被上游限制、输出憋到
+  生成完才返回时停用、复测、恢复后减半接回，设计见 `DESIGN-account-downgrade-guard.md`）
 - **指纹巡测**（按固定节奏给每个 OpenAI OAuth 账号跑指纹测试、留存原文，异常时加密采样与扩散检查，只记录不处置，设计见
   `DESIGN-openai-fingerprint-monitor.md`）
 - **fork 自身必须适配的部分**（版本检查、发布标识）
@@ -451,6 +451,8 @@ handler / routes 下的同名文件，另有几处在节奏与会话组件里（
 - **优先承接新会话**（工作区 `DESIGN-routing-priority.md`）：快照条目的 `first_until`、两轮排序的前置段与确认时改判、`/kong-plan/accounts` 的
   `routing`，只改 fork 文件（`kong_plan_contract.go`、`kong_plan_order.go`、`kong_plan_tier.go`，排序与 Rust 推演内核共用夹具）。`routing`
   的负载率分母与选号同为 `kongLoadFactorWith`，上游改负载率的口径时要同步复核。
+- **按所需速度倾斜新会话**（`DESIGN-openai-account-pace.md` 第 2.7 节）：发布里的 `gateway_rules.tilt` 与快照条目的 `tilt`，算法在
+  `kong_openai_account_tilt.go`，只改 fork 文件，与 Rust 推演内核共用夹具 `tilt_cases.json`。
 - **rebase 时复核**：定层的"已到 7d 阈值"（`kongPlanReached7d`）与阈值（`windowThresholdPercent`）复刻了 A、B 两条
   暂停路径的判定，上游改这两处时要同步；上游新增的会话绑定写入要经那个共用函数、不经两轮排序、也不是续接命中的
   选号，不得在计划生效时写新绑定、新增的响应绑定写入点要先写续接标记、新增的选号循环要消费 `next` /
@@ -487,7 +489,9 @@ handler / routes 下的同名文件，另有几处在节奏与会话组件里（
 ### OpenAI 账号降档哨兵
 
 设计见 `DESIGN-account-downgrade-guard.md`。新逻辑在 `kong_downgrade_guard*.go`（service、repository、handler、
-routes）与 `features/openai-downgrade-guard/`，主动探测加在 `kong_fingerprint_upstream.go`。碰上游的点：
+routes）与 `features/openai-downgrade-guard/`，主动探测加在 `kong_fingerprint_upstream.go`。账号被上游限制的处理（设计第 8 节）在
+`kong_downgrade_guard_restrict.go`，判据取用量行的 `first_token_ms` 与 `duration_ms`：上游改这两列的口径（什么时候算首个 token、总时长含不含
+等待）时要同步复核。碰上游的点：
 
 - **迁移 910 的触发器**：`accounts` 上一个 BEFORE UPDATE、一个 BEFORE INSERT。`extra` 里的 `kong_downgrade_guard_hold`
   与 `kong_schedulable_rev` 只有设置了 `kong.guard_write` 的哨兵事务能写，其他写入还原成原值、新建时去掉；`schedulable`
