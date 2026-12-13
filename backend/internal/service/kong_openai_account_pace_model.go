@@ -432,6 +432,15 @@ func kongPaceWeight(gap float64, plan KongPacePlan, q, c, m float64, cfg *KongPa
 	return plan.Capacity * math.Exp2(score/cfg.GapDoublingPP)
 }
 
+// kongPaceBaseWeight 是不含进度差的权重：规格倍数与让位。倾斜规则生效时在它之上乘倾斜。
+func kongPaceBaseWeight(v *kongPaceAccountView, cfg *KongPaceConfig) float64 {
+	m := 0.0
+	if v.M != nil {
+		m = *v.M
+	}
+	return v.Capacity * math.Exp2(-(v.Yield+v.Q+v.C+m)/cfg.GapDoublingPP)
+}
+
 func kongPaceClamp(v, lo, hi float64) float64 {
 	return math.Max(lo, math.Min(hi, v))
 }

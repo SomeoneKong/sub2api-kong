@@ -83,6 +83,7 @@ type KongPlanCredits struct {
 // 别的候选都接不住时才用它；为假时不写出，没有暂停的内容指纹与不认这个字段的版本相同。Grace 是第一层的会话宽限（只在
 // 快照里）：给了就与人工约束里的宽限取小，只能更严；热账号限速时执行端写 0，没给时不写出，指纹同样不变。FirstUntil 是
 // 优先承接新会话的截止（只在快照里）：选号开始时刻早于它、满足前置准入时，账号的有余量位置排在所有段之前；没给时不写出。
+// Tilt 是账号倍数（只在快照里），只在发布里有倾斜规则时起作用；没给时不写出。
 type KongPlanEntry struct {
 	ID             int64               `json:"id"`
 	Tier           string              `json:"tier"`
@@ -95,6 +96,7 @@ type KongPlanEntry struct {
 	Paused         bool                `json:"paused,omitempty"`
 	Grace          *int                `json:"grace,omitempty"`
 	FirstUntil     *time.Time          `json:"first_until,omitempty"`
+	Tilt           *KongPlanTilt       `json:"tilt,omitempty"`
 }
 
 // KongPlanSnapshot 是快照：在兜底之上加入边车的实时决定，带有效期。
@@ -325,6 +327,7 @@ type kongPlanEntryJSON struct {
 	Paused         *bool                   `json:"paused"`
 	Grace          *int                    `json:"grace"`
 	FirstUntil     *string                 `json:"first_until"`
+	Tilt           *kongPlanTiltJSON       `json:"tilt"`
 }
 
 type kongPlanDispatchJSON struct {
@@ -471,6 +474,16 @@ func kongPlanParseEntries(raw []kongPlanEntryJSON, field string, fallback bool) 
 				return nil, err
 			}
 			e.FirstUntil = &at
+		}
+		if r.Tilt != nil {
+			if fallback {
+				return nil, kongPlanInvalid(f+".tilt", "兜底条目不能带 tilt")
+			}
+			tilt, err := kongTiltParseEntry(r.Tilt, f+".tilt")
+			if err != nil {
+				return nil, err
+			}
+			e.Tilt = tilt
 		}
 		if e.Tier == KongPlanTierAsap {
 			if r.AdmitBelow == nil || r.AdmitBelow.H6 == nil || r.AdmitBelow.H24 == nil {

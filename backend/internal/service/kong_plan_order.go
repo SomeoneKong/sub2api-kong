@@ -122,6 +122,10 @@ type kongPlanFacts struct {
 	Priority int
 	// First 是条目的优先承接新会话在选号开始时刻仍有效（截止晚于它）；其余准入条件见 kongPlanFirstAdmitted。
 	First bool
+	// Tilt 是按所需速度倾斜的输入，只有发布里有倾斜规则时的第一层账号才有。
+	Tilt *kongTiltUse
+	// StrictAdmit 表示到了软线 full 就不算通过尽快档准入（有倾斜规则时），不只看条目的准入线。
+	StrictAdmit bool
 }
 
 func (f *kongPlanFacts) limited() bool { return f.SessionLimit > 0 && f.SessionsKnown }
@@ -229,10 +233,11 @@ func kongPlanDemote(f *kongPlanFacts, seg kongPlanSeg) (kongPlanSeg, bool) {
 }
 
 // kongPlanAdmitted 是尽快档的准入：会话有余量（调用方只在余量段问）、负载已知且并发未满、近 6h 与 24h 消耗都低于
-// 条目的准入线，且不视同到线。
+// 条目的准入线，且不视同到线；有倾斜规则时还要没到软线 full。
 func kongPlanAdmitted(f *kongPlanFacts) bool {
 	a := f.Tier.Entry.AdmitBelow
-	return a != nil && f.LoadKnown && !f.ConcurrencyFull && !f.Tier.AtLine && f.Inc6 < a.H6 && f.Inc24 < a.H24
+	return a != nil && f.LoadKnown && !f.ConcurrencyFull && !f.Tier.AtLine && f.Inc6 < a.H6 && f.Inc24 < a.H24 &&
+		(!f.StrictAdmit || !f.PaceFull)
 }
 
 func kongPlanGroupOf(f *kongPlanFacts, seg kongPlanSeg) kongPlanGroup {
@@ -382,6 +387,24 @@ type kongPlanSelection struct {
 	planVersion, seq int64
 	round            map[int64]kongPlanFacts
 	waiting          bool
+	// tilt 是选号开始时生效的倾斜规则，没有时为 nil。
+	tilt *KongTiltRules
+}
+
+// tiltInUse 返回本次选号用的倾斜规则；计划未生效或发布里没有时为 nil。
+func (p *kongPlanSelection) tiltInUse() *KongTiltRules {
+	if p == nil {
+		return nil
+	}
+	return p.tilt
+}
+
+// tiltUse 返回账号的倾斜输入；不在第一层的（含确认时改判为 credits 的）没有。
+func (p *kongPlanSelection) tiltUse(id int64) *kongTiltUse {
+	if f, ok := p.facts[id]; ok && f.Tier.Layer == kongPlanLayerSubscription {
+		return f.Tilt
+	}
+	return nil
 }
 
 // kongPlanInEffect 表示计划输入（快照或兜底）此刻生效。
@@ -412,7 +435,8 @@ func (s *OpenAIGatewayService) kongPlanBegin(ctx context.Context, candidates []*
 		}
 	}
 	p := &kongPlanSelection{now: now, facts: make(map[int64]kongPlanFacts, len(candidates)), minSeg: map[int64]kongPlanSeg{},
-		lostFirst: map[int64]bool{}}
+		lostFirst: map[int64]bool{}, tilt: st.tiltRules(now)}
+	cfg = cfg.withTilt(p.tilt)
 	p.attachStats(rt, st, now)
 	for _, acc := range candidates {
 		// 全部候选按开始时同一份计划状态定层：选号途中换了发布，本次也不拼两份
@@ -438,12 +462,33 @@ func (s *OpenAIGatewayService) kongPlanBegin(ctx context.Context, candidates []*
 			}
 			if f.Tier.Layer == kongPlanLayerSubscription {
 				rt.markLeft(ctx, acc, ps, now)
+				if p.tilt != nil {
+					f.StrictAdmit = true
+					f.Tilt = rt.tiltUse(ctx, acc, tr, ps, now)
+				}
 			}
 		}
 		p.facts[acc.ID] = f
 	}
 	pace.attachPlan(p)
 	return p
+}
+
+// tiltUse 求第一层账号此刻的倾斜输入。期末取节奏快照里的凭据期末。
+func (rt *kongPlanRuntime) tiltUse(ctx context.Context, acc *Account, tr kongPlanTierResult, ps *kongPaceAccountState, now time.Time) *kongTiltUse {
+	var expires *time.Time
+	if rt.pace != nil {
+		if snap := rt.pace.snapshot.Load(); snap != nil {
+			if f, ok := snap.accounts[acc.ID]; ok {
+				expires = f.SubscriptionExpiresAt
+			}
+		}
+	}
+	// 没开窗的账号没有当前窗口，WindowUnknown 为真，但它的状态是已知的：按现在开窗算。
+	stale := tr.WindowUnknown && (ps == nil || !ps.Inactive)
+	u := &kongTiltUse{Factor: tr.Entry.Tilt.factorAt(now)}
+	u.Need, u.Grace = kongTiltNeed(ps, rt.planType(acc), expires, rt.windowThresholdPercent(ctx, acc, "7d", now), stale, now)
+	return u
 }
 
 // planType 取账号的套餐：节奏快照里有就用它，否则用凭据里的。
