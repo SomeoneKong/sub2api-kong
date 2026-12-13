@@ -29,6 +29,21 @@ describe('downgradeGuardHold', () => {
 })
 
 describe('文案', () => {
+  it('被上游限制：标记、停调与最早复测的时刻、会自动接回', () => {
+    const hold = downgradeGuardHold(
+      makeAccount({
+        kong_downgrade_guard_hold: { op: 'a', stage: 'restricted', held_at: 'H', next_test_at: 'N', quiet_hours: 4 },
+      }),
+    )
+    expect(hold).toEqual({ stage: 'restricted', heldAt: 'H', lastGoodAt: null, nextTestAt: 'N' })
+    expect(guardBadgeText(hold!)).toBe('被上游限制')
+    const tip = guardTooltip(hold!, (v) => v ?? '未知')
+    expect(tip).toContain('停调时间：H')
+    expect(tip).toContain('最早复测：N')
+    expect(tip).toContain('自动接回')
+    expect(tip).not.toContain('指纹')
+  })
+
   it('两个阶段各有标记', () => {
     expect(guardBadgeText({ stage: 'suspect', heldAt: null, lastGoodAt: null })).toBe('疑似降智')
     expect(guardBadgeText({ stage: 'confirmed', heldAt: null, lastGoodAt: null })).toBe('已确认降智')

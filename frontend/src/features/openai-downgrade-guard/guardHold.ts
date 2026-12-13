@@ -3,13 +3,16 @@ import type { Account } from '@/types'
 // 降档哨兵写在账号 extra 里的持有记录（kong_downgrade_guard_hold）。有这条记录表示调度是哨兵关的；
 // 人用「可调度」开关打开后，后端随之删掉它。
 
-export type DowngradeGuardStage = 'suspect' | 'confirmed'
+/** restricted 是被上游限制（输出憋到生成完才返回）：静置、自动复测，恢复后自动接回。 */
+export type DowngradeGuardStage = 'suspect' | 'confirmed' | 'restricted'
 
 export interface DowngradeGuardHold {
   stage: DowngradeGuardStage
   heldAt: string | null
   /** 最后一次确认正常的时刻；没有时影响时段的起点不确定。 */
   lastGoodAt: string | null
+  /** 下一轮复测最早的时刻，只在 restricted 时有。 */
+  nextTestAt?: string
 }
 
 export function downgradeGuardHold(account: Pick<Account, 'extra'>): DowngradeGuardHold | null {
@@ -18,13 +21,15 @@ export function downgradeGuardHold(account: Pick<Account, 'extra'>): DowngradeGu
   const hold = raw as Record<string, unknown>
   if (typeof hold.op !== 'string' || hold.op === '') return null
   return {
-    stage: hold.stage === 'confirmed' ? 'confirmed' : 'suspect',
+    stage: hold.stage === 'confirmed' || hold.stage === 'restricted' ? hold.stage : 'suspect',
     heldAt: typeof hold.held_at === 'string' ? hold.held_at : null,
     lastGoodAt: typeof hold.last_good_at === 'string' ? hold.last_good_at : null,
+    nextTestAt: typeof hold.next_test_at === 'string' ? hold.next_test_at : undefined,
   }
 }
 
 export function guardBadgeText(hold: DowngradeGuardHold): string {
+  if (hold.stage === 'restricted') return '被上游限制'
   return hold.stage === 'confirmed' ? '已确认降智' : '疑似降智'
 }
 
@@ -38,6 +43,14 @@ export function formatGuardTime(value: string | null): string {
 }
 
 export function guardTooltip(hold: DowngradeGuardHold, format: (v: string | null) => string = formatGuardTime): string {
+  if (hold.stage === 'restricted') {
+    return [
+      '上游把这个账号的输出憋到生成完才返回，已停止调度，静置后自动复测，恢复了会自动接回（先减半 24 小时）。',
+      `停调时间：${format(hold.heldAt)}`,
+      `最早复测：${format(hold.nextTestAt ?? null)}`,
+      '用「可调度」开关打开会立即接回，并结束自动处理；自动处理（KONG_RESTRICT_GUARD）关着时也要这样打开。',
+    ].join('\n')
+  }
   const reason =
     hold.stage === 'confirmed'
       ? '指纹测试确认这个账号被降到了 luna 档，已停止调度。'
