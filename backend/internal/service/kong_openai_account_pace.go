@@ -434,6 +434,9 @@ type kongPaceAccountView struct {
 	Paced        bool       `json:"paced,omitempty"`
 	FirstChoice  float64    `json:"first_choice,omitempty"`
 	TrackedSince *time.Time `json:"tracked_since,omitempty"`
+	// Tilt 是按所需速度倾斜的明细，只在选号时、发布里有倾斜规则时有；tiltUse 是它的输入。
+	Tilt    *kongPaceTiltView `json:"tilt,omitempty"`
+	tiltUse *kongTiltUse
 }
 
 // view 计算一个账号的节奏状态。f 为 nil 表示快照里没有这个账号（刚加入）：按进度正常处理。
@@ -484,8 +487,16 @@ func (p *KongOpenAIAccountPace) view(cfg *KongPaceConfig, id int64, plan string,
 	return v
 }
 
+// displayConfig 是状态发布与周期日志用的配置：有倾斜规则时软线取规则里的，与选号一致。这里没有候选集合，权重仍按进度差算，不含倾斜。
+func (p *KongOpenAIAccountPace) displayConfig(loaded *kongPaceLoadedConfig, now time.Time) *KongPaceConfig {
+	if rt := kongPlanRuntimeNow(); rt != nil && rt.store != nil {
+		return loaded.cfg.withTilt(rt.store.current().tiltRules(now))
+	}
+	return &loaded.cfg
+}
+
 func (p *KongOpenAIAccountPace) publish(ctx context.Context, loaded *kongPaceLoadedConfig, snap *kongPaceSnapshot, now time.Time) {
-	cfg := &loaded.cfg
+	cfg := p.displayConfig(loaded, now)
 	accounts := make(map[int64][]byte, len(snap.accounts))
 	for id, f := range snap.accounts {
 		f := f
@@ -529,7 +540,7 @@ func (p *KongOpenAIAccountPace) maybeLogSummary(loaded *kongPaceLoadedConfig, sn
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	cfg := &loaded.cfg
+	cfg := p.displayConfig(loaded, now)
 	for _, id := range ids {
 		f := snap.accounts[id]
 		v := p.view(cfg, id, f.Plan, kongEffectiveConcurrencyByID(id, f.Concurrency), &f, 0, f.LastUsedAt, nil, now)
