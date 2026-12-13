@@ -390,6 +390,8 @@ type KongPlanAccountView struct {
 	Live *KongPlanLiveView `json:"live"`
 	// Routing 是选号安排（优先承接新会话）此刻是否生效。
 	Routing *KongPlanRoutingView `json:"routing"`
+	// Tilt 是按所需速度倾斜的输入；发布里没有倾斜规则、或账号不在第一层时为 nil。
+	Tilt *KongPlanTiltView `json:"tilt,omitempty"`
 }
 
 // KongPlanRoutingView 是账号的选号安排（DESIGN-routing-priority.md 第 4.1 节）。FirstUntil 是网关此刻所用快照条目里的
@@ -534,6 +536,15 @@ func KongPlanAccounts(ctx context.Context, repo AccountRepository, live KongPlan
 		}
 		v.MaxConcurrency, v.MaxSessions = kongEffectiveLimitsOf(st, h, a.ID, a.Concurrency, a.GetMaxSessions(), now)
 		v.Hot = rt.hotView(st, ps, h, a, now)
+		if st.tiltRules(now) != nil && res.Layer == kongPlanLayerSubscription {
+			ns, _ := rt.paceState(a.ID)
+			u := rt.tiltUse(ctx, a, res, ns, now)
+			v.Tilt = &KongPlanTiltView{Need: u.Need, Grace: u.Grace, Factor: u.Factor}
+			if t := res.Entry.Tilt; t != nil && t.Until != nil && now.Before(*t.Until) {
+				until := res.Entry.Tilt.Until.UTC()
+				v.Tilt.Until = &until
+			}
+		}
 		tiers[a.ID] = res
 		out = append(out, v)
 	}

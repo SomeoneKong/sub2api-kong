@@ -1,0 +1,37 @@
+{
+  "comment": "按所需速度倾斜的共用用例：网关（kong_openai_account_tilt.go）与推演内核跑同一组。时间都是相对现在的小时，百分数是本账号周额度。need 为 null 表示没有有效值。",
+  "need": [
+    {"name": "窗口在跑", "window": {"used": 39, "reset_in_h": 120}, "threshold": 99, "want": {"need": 0.5, "grace": false}},
+    {"name": "离重置不到一小时按一小时算", "window": {"used": 39, "reset_in_h": 0.25}, "threshold": 99, "want": {"need": 60, "grace": false}},
+    {"name": "期末早于重置，按期末", "window": {"used": 49, "reset_in_h": 120}, "sub_end_in_h": 50, "threshold": 99, "want": {"need": 1, "grace": false}},
+    {"name": "期末晚于重置，按重置", "window": {"used": 49, "reset_in_h": 50}, "sub_end_in_h": 400, "threshold": 99, "want": {"need": 1, "grace": false}},
+    {"name": "没开窗，按现在开窗", "window": null, "inactive": true, "threshold": 84, "want": {"need": 0.5, "grace": false}},
+    {"name": "没开窗且期末更早", "window": null, "inactive": true, "sub_end_in_h": 84, "threshold": 84, "want": {"need": 1, "grace": false}},
+    {"name": "重置时刻已过，按没开窗", "window": {"used": 90, "reset_in_h": -1}, "threshold": 84, "want": {"need": 0.5, "grace": false}},
+    {"name": "已到停调阈值", "window": {"used": 99, "reset_in_h": 50}, "threshold": 99, "want": {"need": null, "grace": false}},
+    {"name": "没有读数", "window": null, "threshold": 99, "want": {"need": null, "grace": false}},
+    {"name": "读数不属于当前窗口", "window": {"used": 10, "reset_in_h": 50}, "stale": true, "threshold": 99, "want": {"need": null, "grace": false}},
+    {"name": "期末已过、还不是免费版", "window": {"used": 80, "reset_in_h": 84}, "sub_end_in_h": -3, "threshold": 99, "want": {"need": null, "grace": true}},
+    {"name": "期末刚到", "window": {"used": 80, "reset_in_h": 84}, "sub_end_in_h": 0, "threshold": 99, "want": {"need": null, "grace": true}},
+    {"name": "期末已过、已是免费版", "plan": "free", "window": {"used": 79, "reset_in_h": 40}, "sub_end_in_h": -3, "threshold": 99, "want": {"need": 0.5, "grace": false}}
+  ],
+  "draw": [
+    {"name": "一个极端急的账号到上限，不压低别的", "strength": 2, "max_boost": 5,
+     "accounts": [{"need": 60}, {"need": 0.5}, {"need": 0.5}, {"need": 0.25}, {"need": 0.5}], "want": {"median": 0.5, "tilt": [5, 1, 1, 0.25, 1]}},
+    {"name": "两个候选取较小的作基准", "strength": 2, "max_boost": 5, "accounts": [{"need": 2.5}, {"need": 0.5}], "want": {"median": 0.5, "tilt": [5, 1]}},
+    {"name": "只有一个候选", "strength": 2, "max_boost": 5, "accounts": [{"need": 2.5}], "want": {"median": 2.5, "tilt": [1]}},
+    {"name": "力度 1，没到上限", "strength": 1, "max_boost": 5, "accounts": [{"need": 2}, {"need": 1}, {"need": 0.5}], "want": {"median": 1, "tilt": [2, 1, 0.5]}},
+    {"name": "力度 0 不按所需速度倾斜，账号倍数照样有效", "strength": 0, "max_boost": 5,
+     "accounts": [{"need": 60}, {"need": 1}, {"need": 0.1, "factor": 2}], "want": {"median": 1, "tilt": [1, 1, 2]}},
+    {"name": "力度 0 时宽限期也不加速", "strength": 0, "max_boost": 5, "accounts": [{"need": null, "grace": true}, {"need": 1}], "want": {"median": 1, "tilt": [1, 1]}},
+    {"name": "宽限期直接取上限，不参加求中位数", "strength": 2, "max_boost": 5,
+     "accounts": [{"need": null, "grace": true}, {"need": 1}, {"need": 2}], "want": {"median": 1, "tilt": [5, 1, 4]}},
+    {"name": "没有有效值的按 1，不参加求中位数", "strength": 2, "max_boost": 5,
+     "accounts": [{"need": null}, {"need": 1}, {"need": 1}], "want": {"median": 1, "tilt": [1, 1, 1]}},
+    {"name": "一个有效值都没有", "strength": 2, "max_boost": 5, "accounts": [{"need": null}, {"need": null, "factor": 0.5}], "want": {"median": null, "tilt": [1, 0.5]}},
+    {"name": "倍数在截到上限之后乘，少分一定有效；多分不超过上限", "strength": 2, "max_boost": 5,
+     "accounts": [{"need": 60, "factor": 0.25}, {"need": 60, "factor": 2}, {"need": 1}, {"need": 1}, {"need": 0.5, "factor": 2}],
+     "want": {"median": 1, "tilt": [1.25, 5, 1, 1, 0.5]}},
+    {"name": "宽限期加人工少分", "strength": 2, "max_boost": 5, "accounts": [{"need": null, "grace": true, "factor": 0.25}, {"need": 1}], "want": {"median": 1, "tilt": [1.25, 1]}}
+  ]
+}

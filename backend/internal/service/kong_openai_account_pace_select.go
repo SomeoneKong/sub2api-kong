@@ -128,7 +128,8 @@ func (d *kongPaceDecision) reorder(available []accountWithLoad, rates openAILega
 		available = d.plan.groupByBucket(available)
 	}
 	d.rates = rates
-	cfg := &d.loaded.cfg
+	tilt := d.plan.tiltInUse()
+	cfg := d.loaded.cfg.withTilt(tilt)
 	views := make([]kongPaceAccountView, len(available))
 	for i, item := range available {
 		acc := item.account
@@ -146,6 +147,10 @@ func (d *kongPaceDecision) reorder(available []accountWithLoad, rates openAILega
 			}
 		}
 		views[i] = d.p.view(cfg, acc.ID, plan, KongEffectiveConcurrency(acc), facts, current, acc.LastUsedAt, d.sessions.paceUse(acc), d.now)
+		if tilt != nil {
+			views[i].tiltUse = d.plan.tiltUse(acc.ID)
+			views[i].Weight = kongPaceBaseWeight(&views[i], cfg)
+		}
 		views[i].Priority = acc.Priority
 		views[i].CompactTier = openAICompactSupportTier(acc)
 		if rate, ok := rates.rates[acc.ID]; ok && rates.enabled {
@@ -173,7 +178,7 @@ func (d *kongPaceDecision) reorder(available []accountWithLoad, rates openAILega
 			for _, i := range run {
 				views[i].Paced = true
 			}
-			run = kongPaceOrderRun(run, views, d.p.rand)
+			run = kongPaceOrderRun(run, views, tilt, d.p.rand)
 			d.paced = true
 		}
 		order = append(order, run...)
@@ -195,8 +200,8 @@ func (d *kongPaceDecision) reorder(available []accountWithLoad, rates openAILega
 }
 
 // kongPaceOrderRun 对一个优先级段排序：未到线组在前，组内按权重不放回加权随机；同时写入各账号的
-// 首选概率。
-func kongPaceOrderRun(run []int, views []kongPaceAccountView, rnd func() float64) []int {
+// 首选概率。有倾斜规则时两组各是一次抽签，各按自己的中位数倾斜。
+func kongPaceOrderRun(run []int, views []kongPaceAccountView, tilt *KongTiltRules, rnd func() float64) []int {
 	var open, atLine []int
 	for _, i := range run {
 		if views[i].AtLine {
@@ -204,6 +209,10 @@ func kongPaceOrderRun(run []int, views []kongPaceAccountView, rnd func() float64
 		} else {
 			open = append(open, i)
 		}
+	}
+	if tilt != nil {
+		kongTiltApply(open, views, tilt)
+		kongTiltApply(atLine, views, tilt)
 	}
 	first := open
 	if len(first) == 0 {
@@ -293,12 +302,21 @@ func (d *kongPaceDecision) attachSessions(g *kongSessionGate) {
 	d.sessions = g
 }
 
-// attachPlan 接上计划排序：之后每一轮先按它的桶分组，同一桶、同一原优先级的连续段才一起重排。
+// attachPlan 接上计划排序：之后每一轮先按它的桶分组，同一桶、同一原优先级的连续段才一起重排。有倾斜规则时决策记录的
+// 参数里附上它。
 func (d *kongPaceDecision) attachPlan(p *kongPlanSelection) {
 	if d == nil {
 		return
 	}
 	d.plan = p
+	if tilt := p.tiltInUse(); tilt != nil {
+		if data, err := json.Marshal(struct {
+			*KongPaceConfig
+			Tilt *KongTiltRules `json:"tilt"`
+		}{&d.loaded.cfg, tilt}); err == nil {
+			d.rec.Config = data
+		}
+	}
 }
 
 // loadFailed 记下第 2 层因负载读取失败走了降级分支（不经过重排）。

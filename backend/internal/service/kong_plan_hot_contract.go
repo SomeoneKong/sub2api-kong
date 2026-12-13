@@ -101,10 +101,12 @@ type KongBalanceRefresh struct {
 	Concurrency      int     `json:"concurrency"`
 }
 
-// KongGatewayRules 是发布里网关要执行的规则。没有 Hot 时热度由边车经快照条目执行；没有 BalanceRefresh 时网关不查余额。
+// KongGatewayRules 是发布里网关要执行的规则。没有 Hot 时热度由边车经快照条目执行；没有 BalanceRefresh 时网关不查余额；
+// 没有 Tilt 时选号权重按进度差（kong_openai_account_tilt.go）。
 type KongGatewayRules struct {
 	Hot            *KongHotRules       `json:"hot,omitempty"`
 	BalanceRefresh *KongBalanceRefresh `json:"balance_refresh,omitempty"`
+	Tilt           *KongTiltRules      `json:"tilt,omitempty"`
 }
 
 type kongHotTiersJSON struct {
@@ -148,6 +150,7 @@ type kongBalanceRefreshJSON struct {
 type kongPlanGatewayRulesJSON struct {
 	Hot            *kongHotRulesJSON       `json:"hot"`
 	BalanceRefresh *kongBalanceRefreshJSON `json:"balance_refresh"`
+	Tilt           *kongTiltRulesJSON      `json:"tilt"`
 }
 
 func kongHotParseLine(raw *[]*float64, field string) (*KongHotLine, error) {
@@ -352,10 +355,14 @@ func kongPlanParseGatewayRules(raw *kongPlanGatewayRulesJSON) (*KongGatewayRules
 	if err != nil {
 		return nil, err
 	}
-	if hot == nil && refresh == nil {
-		return nil, kongPlanInvalid("gateway_rules", "gateway_rules 至少写 hot 或 balance_refresh 之一")
+	tilt, err := kongTiltParseRules(raw.Tilt)
+	if err != nil {
+		return nil, err
 	}
-	return &KongGatewayRules{Hot: hot, BalanceRefresh: refresh}, nil
+	if hot == nil && refresh == nil && tilt == nil {
+		return nil, kongPlanInvalid("gateway_rules", "gateway_rules 至少写 hot、balance_refresh、tilt 之一")
+	}
+	return &KongGatewayRules{Hot: hot, BalanceRefresh: refresh, Tilt: tilt}, nil
 }
 
 // kongPlanParseExempt 校验人工约束里不做热度限速的账号编号：正整数、不重复，升序返回。
