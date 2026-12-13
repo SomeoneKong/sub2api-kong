@@ -23,9 +23,11 @@ const (
 const (
 	KongGuardStageSuspect   = "suspect"
 	KongGuardStageConfirmed = "confirmed"
+	// KongGuardStageRestricted 是被上游限制（输出憋到生成完才返回）：静置、复测、恢复后减半接回（kong_downgrade_guard_restrict.go）。
+	KongGuardStageRestricted = "restricted"
 )
 
-// 事件种类。hold、false_alarm、fp_start 是恢复控制状态所需的正式记录，impact 由续跑任务保证最终写入，其余是诊断事件。
+// 事件种类。hold、false_alarm、fp_start、restrict_release 是恢复控制状态所需的正式记录，impact 由续跑任务保证最终写入，其余是诊断事件。
 const (
 	KongGuardEventPassiveRefuse = "passive_refuse"
 	KongGuardEventProbe         = "probe"
@@ -36,6 +38,10 @@ const (
 	KongGuardEventFalseAlarm    = "false_alarm"
 	KongGuardEventImpact        = "impact"
 	KongGuardEventHumanRelease  = "human_release"
+	// 被上游限制的处理：命中判据、一轮复测、恢复接回。restrict_release 是恢复减半期限与静置加倍所需的正式记录。
+	KongGuardEventRestrictHit     = "restrict_hit"
+	KongGuardEventRestrictTest    = "restrict_test"
+	KongGuardEventRestrictRelease = "restrict_release"
 )
 
 // 指纹测试的用途：限频按用途分开计。
@@ -55,6 +61,7 @@ type KongGuardUsageRow struct {
 	Model        string
 	DurationMs   int64
 	OutputTokens int64
+	FirstTokenMs int64 // 0 表示没有记录
 	SessionID    string
 	StateFP      string
 	ReissuedFP   string
@@ -75,6 +82,14 @@ type KongGuardHold struct {
 	FPAttempts int        `json:"fp_attempts"`
 	NextFPAt   *time.Time `json:"next_fp_at,omitempty"`
 	FPTestID   string     `json:"fp_test_id,omitempty"`
+	// Pct24h 是停用时近 24 小时用掉周额度的百分之几，读不到时为空。
+	Pct24h *float64 `json:"pct_24h,omitempty"`
+	// WatchedFrom 只在待确认时写：停用时被限制的判据从哪一刻起算，指纹排除降智后回看停用前的请求用。
+	WatchedFrom *time.Time `json:"watched_from,omitempty"`
+	// 以下只在 restricted 阶段有：静置几小时、下一轮复测的时刻、连续几轮没有结论。
+	QuietHours   int        `json:"quiet_hours,omitempty"`
+	NextTestAt   *time.Time `json:"next_test_at,omitempty"`
+	Inconclusive int        `json:"inconclusive,omitempty"`
 }
 
 // KongGuardHoldInput 是一次关闭的提交。
@@ -113,6 +128,7 @@ type KongDowngradeGuardStore interface {
 	Hold(ctx context.Context, in KongGuardHoldInput) (bool, error)
 	UpdateHold(ctx context.Context, accountID int64, op string, expectedRev int64, patch map[string]any) (bool, error)
 	ReleaseFalseAlarm(ctx context.Context, accountID int64, op string, expectedRev int64, ev KongGuardEvent) (bool, error)
+	ReleaseRestricted(ctx context.Context, accountID int64, op string, expectedRev int64, ev KongGuardEvent) (bool, error)
 	TakeOverExpired(ctx context.Context) ([]int64, error)
 	RecentEvents(ctx context.Context, kinds []string, since time.Time) ([]KongGuardEvent, error)
 	ListEvents(ctx context.Context, accountID int64, limit int) ([]KongGuardEvent, error)
@@ -138,6 +154,8 @@ type KongDowngradeGuardConfig struct {
 	ProbeIdle     time.Duration
 	ProbeModel    string
 	TicketHoldMax int
+	// RestrictMode 是被上游限制的自动处理：off 不判断，observe 只记录，on 停用并复测（要求 Mode 也是 on）。
+	RestrictMode string
 }
 
 // kongGuardProbeModels 是探测与指纹确认可用的模型：票据判据在线上流量里验证过，指纹库能把它们与 luna 档分开，且它们不属于
@@ -157,6 +175,7 @@ func KongDowngradeGuardConfigFromEnv() (KongDowngradeGuardConfig, error) {
 		ProbeIdle:     60 * time.Minute,
 		ProbeModel:    "gpt-6.3-astra",
 		TicketHoldMax: 2,
+		RestrictMode:  KongGuardModeObserve,
 	}
 	switch v := strings.ToLower(strings.TrimSpace(os.Getenv("KONG_DOWNGRADE_GUARD"))); v {
 	case "":
@@ -164,6 +183,13 @@ func KongDowngradeGuardConfigFromEnv() (KongDowngradeGuardConfig, error) {
 		cfg.Mode = v
 	default:
 		return cfg, fmt.Errorf("KONG_DOWNGRADE_GUARD=%q 不是 off / observe / on", v)
+	}
+	switch v := strings.ToLower(strings.TrimSpace(os.Getenv("KONG_RESTRICT_GUARD"))); v {
+	case "":
+	case KongGuardModeOff, KongGuardModeObserve, KongGuardModeOn:
+		cfg.RestrictMode = v
+	default:
+		return cfg, fmt.Errorf("KONG_RESTRICT_GUARD=%q 不是 off / observe / on", v)
 	}
 	if v := strings.TrimSpace(os.Getenv("KONG_DOWNGRADE_GUARD_GROUP_ID")); v != "" {
 		id, err := strconv.ParseInt(v, 10, 64)
@@ -218,6 +244,21 @@ func kongGuardHoldFromExtra(extra map[string]any) *KongGuardHold {
 	}
 	if t := kongGuardParseTime(raw["next_fp_at"]); !t.IsZero() {
 		h.NextFPAt = &t
+	}
+	if t := kongGuardParseTime(raw["watched_from"]); !t.IsZero() {
+		h.WatchedFrom = &t
+	}
+	if n, ok := raw["quiet_hours"].(float64); ok {
+		h.QuietHours = int(n)
+	}
+	if t := kongGuardParseTime(raw["next_test_at"]); !t.IsZero() {
+		h.NextTestAt = &t
+	}
+	if n, ok := raw["inconclusive"].(float64); ok {
+		h.Inconclusive = int(n)
+	}
+	if n, ok := raw["pct_24h"].(float64); ok {
+		h.Pct24h = &n
 	}
 	if h.Op == "" {
 		return nil

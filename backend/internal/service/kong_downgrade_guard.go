@@ -14,7 +14,8 @@ import (
 
 // 降档哨兵：持续盯住服务分组里的 OpenAI OAuth 账号，上游不认它自己刚签发的票（静默降到 luna 档的特征）时关掉它的调度，
 // 再用指纹测试确认，并记下受影响的时段与会话。只做止损：确认之后保持关闭，怎么恢复由人处理。设计见
-// DESIGN-account-downgrade-guard.md。
+// DESIGN-account-downgrade-guard.md。账号被上游限制（输出憋到最后才返回）时的停用、复测与接回也在这里，见
+// kong_downgrade_guard_restrict.go。
 //
 // 并发结构：所有状态判断与写库都在主循环这一个协程里串行完成；探测与指纹测试是慢的上游 I/O，放在工作协程里，
 // 只产出结论、交回主循环。
@@ -75,10 +76,11 @@ type kongGuardFingerprinter interface {
 	Begin(ctx context.Context, accountID int64, model string) (kongGuardFPRun, error)
 }
 
-// kongGuardFPRun 是取得了执行权的一次测试：Run 执行并返回整次测试的结论、测试 ID 与这次测试用的指纹库，Abort 不执行、
-// 放弃执行权。
+// kongGuardFPRun 是取得了执行权的一次测试：Run 执行并返回整次测试的结论、测试 ID 与这次测试用的指纹库，Parts 是执行后各份
+// 挑战的摘要，Abort 不执行、放弃执行权。
 type kongGuardFPRun interface {
 	Run(ctx context.Context) (*KongFingerprintTestResult, string, *KongFingerprintBank, error)
+	Parts() []KongFingerprintRunPart
 	Abort()
 }
 
@@ -99,6 +101,15 @@ type kongGuardAcct struct {
 	cooldown    time.Time // 误报冷却截止
 	fpStart     map[string]time.Time
 	knownOp     string // 上一轮看到的持有记录操作号，用来发现人工解除
+	// 被上游限制的判断与接回：近 20 分钟的较长输出；只看这之后开始的请求；上一轮看到的开关版本；上次记命中的时刻；上次接回的时刻、
+	// 那次静置的时长；减半接回的截止。
+	longRows          []kongRestrictRow
+	restrictFrom      time.Time
+	lastRev           int64
+	restrictNoted     time.Time
+	restrictReleased  time.Time
+	restrictLastQuiet time.Duration
+	recoverUntil      time.Time
 }
 
 // kongGuardJob 是交给工作协程的一次探测或指纹测试。
@@ -110,6 +121,7 @@ type kongGuardJob struct {
 	purpose   string
 	trigger   string        // 触发原因：passive / patrol / manual / retest
 	every     time.Duration // 检测任务的限频间隔，没能启动、重新派发时复核
+	restrict  bool          // 被限制账号的一轮复测
 }
 
 // KongGuardProbeOutcome 是一次主动探测的结论：accept / refuse / inconclusive。
@@ -125,6 +137,9 @@ type kongGuardResult struct {
 	fpVerdict string
 	fpTestID  string
 	fpDetail  map[string]any
+	restrict  kongRestrictOutcome
+	endedAt   time.Time // 交回主循环的时刻
+	rounds    int       // 被限制的复测：连同这一轮，连续几轮没有结论
 }
 
 // kongGuardPending 是写库失败、等下一轮重新提交的关闭结论。
@@ -147,6 +162,10 @@ type KongDowngradeGuard struct {
 	now      func() time.Time
 	newOp    func() string
 	probeGap time.Duration
+	// 被限制账号的处理要读的：近 24 小时用量与起算时刻、单号安全线、账号此刻能不能接活。
+	usage24  func(id int64, now time.Time) (float64, time.Time, bool)
+	safeLine func(now time.Time) float64
+	servable func(ctx context.Context, acc *Account) bool
 
 	// 以下只在主循环里读写。
 	issued      map[string]kongGuardIssued
@@ -163,6 +182,9 @@ type KongDowngradeGuard struct {
 	initialized bool
 	restored    bool
 	issuedReady bool // 启动时的票表重建已完成
+	scanOK      bool // 这一轮读到了用量行
+	// redo 是已经得出、还没写进库的结论（确认降档、被限制的复测），下一轮按库里的现状再写，期间不对这个账号派发新任务。
+	redo map[int64]kongGuardResult
 
 	busyMu sync.Mutex
 	busy   map[int64]bool
@@ -222,8 +244,9 @@ func newKongDowngradeGuard(cfg KongDowngradeGuardConfig, store KongDowngradeGuar
 		ctx: ctx, cancel: cancel,
 		cfg: cfg, store: store, accounts: accounts, prober: prober, fper: fper, sync: syncSnapshot,
 		now: time.Now, newOp: func() string { return uuid.NewString() }, probeGap: kongGuardProbeGap,
+		usage24: kongGuardUsage24, safeLine: kongGuardSafeLine, servable: kongGuardServable,
 		issued: map[string]kongGuardIssued{}, seen: map[int64]time.Time{}, accts: map[int64]*kongGuardAcct{},
-		snapshot: map[int64]*Account{}, members: map[int64]bool{}, impactRun: map[string]time.Time{}, pending: map[int64]kongGuardPending{}, detects: map[int64]kongGuardJob{},
+		snapshot: map[int64]*Account{}, members: map[int64]bool{}, impactRun: map[string]time.Time{}, pending: map[int64]kongGuardPending{}, detects: map[int64]kongGuardJob{}, redo: map[int64]kongGuardResult{},
 		busy:    map[int64]bool{},
 		results: make(chan kongGuardResult, 64), jobs: make(chan kongGuardJob, 64),
 		stop: make(chan struct{}),
@@ -238,6 +261,7 @@ func (g *KongDowngradeGuard) Start() {
 	if g == nil || g.cfg.Mode == KongGuardModeOff {
 		return
 	}
+	g.restored = g.restore() // 接请求之前先恢复减半接回的名单；失败由主循环重试
 	for i := 0; i < kongGuardConcurrency; i++ {
 		g.wg.Add(1)
 		go g.worker()
@@ -249,7 +273,7 @@ func (g *KongDowngradeGuard) Start() {
 		g.banks.attach(KongFPConsumerGuard, func(bank *KongFingerprintBank) error { return kongGuardProbeModelCheck(bank, probeModel) })
 	}
 	slog.Info("kong downgrade guard: 已启动", "mode", g.cfg.Mode, "group_id", g.cfg.GroupID, "probe_model", g.cfg.ProbeModel,
-		"fresh_seconds", int(g.cfg.FreshAge.Seconds()), "ticket_hold_max", g.cfg.TicketHoldMax)
+		"fresh_seconds", int(g.cfg.FreshAge.Seconds()), "ticket_hold_max", g.cfg.TicketHoldMax, "restrict_mode", g.cfg.RestrictMode)
 }
 
 // Stop 停止并等待协程退出。
@@ -304,6 +328,10 @@ func (g *KongDowngradeGuard) restore() bool {
 		slog.Warn("kong downgrade guard: 恢复冷却与限频失败，下一轮再试", "error", err)
 		return false
 	}
+	if err := g.restoreRestrict(ctx, now); err != nil {
+		slog.Warn("kong downgrade guard: 恢复减半期限失败，下一轮再试", "error", err)
+		return false
+	}
 	for _, ev := range events {
 		a := g.acct(ev.AccountID)
 		switch ev.Kind {
@@ -341,11 +369,13 @@ func (g *KongDowngradeGuard) tick() {
 		g.takeOverExpired()
 	}
 	g.noteReleases()
+	g.retryResults(now)
 	refusals := g.scan(now)
 	for id, row := range refusals {
 		g.onPassiveRefuse(id, row)
 	}
 	g.retryPending(now)
+	g.restrictTick(now)
 	g.retryDetects()
 	g.patrol(now)
 	g.scheduleRetests(now)
@@ -378,6 +408,11 @@ func (g *KongDowngradeGuard) refreshSnapshot() bool {
 		}
 		for i := range inGroup {
 			members[inGroup[i].ID] = true
+		}
+	}
+	for id := range snapshot {
+		if g.snapshot[id] == nil {
+			g.acct(id).restrictForget(g.now()) // 刚启动，或账号重新出现：从现在开始盯
 		}
 	}
 	g.snapshot, g.members = snapshot, members
@@ -463,13 +498,23 @@ func (g *KongDowngradeGuard) takeOverExpired() {
 	}
 }
 
-// noteReleases 对比上一轮的持有记录，发现人或别的流程解除了哨兵的关闭。
+// noteReleases 对比上一轮的持有记录，发现人或别的流程解除了哨兵的关闭。账号不在快照里（改成了停用）时直接读它：持有记录还在就
+// 不算解除。开关版本变了而没有持有记录的，是人动过开关或接回了：被限制的判据从现在重新算起。
 func (g *KongDowngradeGuard) noteReleases() {
 	for id, a := range g.accts {
 		if a.knownOp == "" {
 			continue
 		}
 		acc := g.snapshot[id]
+		if acc == nil {
+			ctx, cancel := g.dbCtx()
+			found, err := g.accounts.GetByID(ctx, id)
+			cancel()
+			if err != nil && !errors.Is(err, ErrAccountNotFound) {
+				continue // 读不到，下一轮再看
+			}
+			acc = found
+		}
 		var h *KongGuardHold
 		if acc != nil {
 			h = kongGuardHoldFromExtra(acc.Extra)
@@ -485,8 +530,28 @@ func (g *KongDowngradeGuard) noteReleases() {
 		}
 	}
 	for id, acc := range g.snapshot {
-		if h := kongGuardHoldFromExtra(acc.Extra); h != nil {
-			g.acct(id).knownOp = h.Op
+		a, h, rev := g.acct(id), kongGuardHoldFromExtra(acc.Extra), kongGuardRevOf(acc.Extra)
+		if h != nil {
+			a.knownOp = h.Op
+		} else if rev != a.lastRev {
+			a.restrictForget(g.now())
+		}
+		a.lastRev = rev
+	}
+}
+
+// retryResults 接着提交上一轮没写成的结论。
+func (g *KongDowngradeGuard) retryResults(now time.Time) {
+	redo := g.redo
+	g.redo = map[int64]kongGuardResult{}
+	for _, res := range redo {
+		switch {
+		case res.job.restrict:
+			g.settleRestrict(res)
+		case res.job.purpose == kongGuardPurposeConfirm:
+			g.onConfirm(res, now)
+		default:
+			g.settleDetect(res, now)
 		}
 	}
 }
@@ -502,6 +567,7 @@ func (g *KongDowngradeGuard) scan(now time.Time) map[int64]KongGuardUsageRow {
 		since = g.floor
 	}
 	rows, err := g.store.ScanUsage(ctx, since, g.watched(), kongGuardScanLimit)
+	g.scanOK = err == nil
 	if err != nil {
 		slog.Warn("kong downgrade guard: 扫描用量失败", "error", err)
 		return refusals
@@ -519,6 +585,7 @@ func (g *KongDowngradeGuard) scan(now time.Time) map[int64]KongGuardUsageRow {
 		}
 		verdict := g.judge(row)
 		a := g.acct(row.AccountID)
+		a.noteRestrictRow(row)
 		if row.CreatedAt.After(a.lastTraffic) {
 			a.lastTraffic = row.CreatedAt
 		}
@@ -691,9 +758,9 @@ func (g *KongDowngradeGuard) claim(id int64) bool {
 	return true
 }
 
-// dispatch 把任务交给工作协程。
+// dispatch 把任务交给工作协程。账号还有没写成的结论时不派发。
 func (g *KongDowngradeGuard) dispatch(job kongGuardJob) bool {
-	if !g.claim(job.accountID) {
+	if _, waiting := g.redo[job.accountID]; waiting || !g.claim(job.accountID) {
 		return false
 	}
 	select {
@@ -728,8 +795,36 @@ func (g *KongDowngradeGuard) worker() {
 	}
 }
 
+// heldAs 现读账号持有记录的阶段，给工作协程在发请求之前核对：op 不为空时只认这一次停用。账号不是 active、没有持有记录或读不到时为空串。
+func (g *KongDowngradeGuard) heldAs(id int64, op string) string {
+	ctx, cancel := context.WithTimeout(g.ctx, kongGuardDBTimeout)
+	defer cancel()
+	acc, err := g.accounts.GetByID(ctx, id)
+	if err != nil || acc == nil || acc.Status != StatusActive {
+		return ""
+	}
+	h := kongGuardHoldFromExtra(acc.Extra)
+	if h == nil || (op != "" && h.Op != op) {
+		return ""
+	}
+	return h.Stage
+}
+
 func (g *KongDowngradeGuard) run(job kongGuardJob) kongGuardResult {
 	res := kongGuardResult{job: job, startedAt: g.now()}
+	// 排队期间情况可能变了：复测与确认只对同一次停用、同一个阶段做，别的任务不打扰静置中的账号。
+	stage := g.heldAs(job.accountID, job.op)
+	if job.restrict {
+		res.restrict = kongRestrictOutcome{Verdict: kongRestrictNotStarted}
+		if stage == KongGuardStageRestricted {
+			res.restrict = g.restrictTest(job)
+		}
+		return res
+	}
+	if stage == KongGuardStageRestricted || (stage == KongGuardStageConfirmed && job.op != "") {
+		res.fpVerdict, res.probe = kongGuardFPNotStarted, KongGuardProbeOutcome{Verdict: kongGuardProbeInconclusive, Detail: "账号已停用，不再测"}
+		return res
+	}
 	if job.fp {
 		res.fpVerdict, res.fpTestID, res.fpDetail = g.fingerprint(job)
 		return res
@@ -836,6 +931,11 @@ func kongGuardClassify(r *KongFingerprintTestResult, model string, bank *KongFin
 // handleResult 先释放账号的忙标记再处理：处理过程中可能要对同一账号接着起确认或检测任务。
 func (g *KongDowngradeGuard) handleResult(res kongGuardResult) {
 	g.release(res.job.accountID)
+	res.endedAt = g.now()
+	if res.job.restrict {
+		g.onRestrictTest(res)
+		return
+	}
 	if res.job.fp {
 		g.onFingerprint(res)
 		return
@@ -981,7 +1081,7 @@ func (g *KongDowngradeGuard) hasCapacity(id int64, now time.Time) bool {
 func (g *KongDowngradeGuard) hold(acc *Account, rev int64, stage, evidence string, now time.Time) {
 	a := g.acct(acc.ID)
 	op := g.newOp()
-	h := KongGuardHold{Op: op, Stage: stage, Evidence: evidence, HeldAt: now.UTC()}
+	h := KongGuardHold{Op: op, Stage: stage, Evidence: evidence, HeldAt: now.UTC(), Pct24h: g.pct24(acc.ID, now)}
 	from, unknown := a.lastGood, a.lastGood.IsZero()
 	if unknown {
 		from = now.Add(-kongGuardUnknownLookback)
@@ -990,15 +1090,15 @@ func (g *KongDowngradeGuard) hold(acc *Account, rev int64, stage, evidence strin
 		h.LastGoodAt = &lg
 	}
 	if stage == KongGuardStageSuspect {
-		next := now.UTC()
-		h.NextFPAt = &next
+		next, watched := now.UTC(), a.restrictFrom.UTC()
+		h.NextFPAt, h.WatchedFrom = &next, &watched
 	}
 	ctx, cancel := g.dbCtx()
 	defer cancel()
 	held, err := g.store.Hold(ctx, KongGuardHoldInput{AccountID: acc.ID, GroupID: g.cfg.GroupID, ExpectedRev: rev, Hold: h,
 		Event: KongGuardEvent{AccountID: acc.ID, Op: op, Kind: KongGuardEventHold, Detail: map[string]any{
 			"stage": stage, "evidence": evidence, "held_at": now.UTC(), "window_from": from.UTC(), "window_unknown": unknown,
-			"group_id": g.cfg.GroupID, "account_name": acc.Name,
+			"group_id": g.cfg.GroupID, "account_name": acc.Name, "pct_24h": h.Pct24h,
 		}}})
 	if err != nil {
 		slog.Error("kong downgrade guard: 关闭失败，下一轮再试", "account_id", acc.ID, "error", err)
@@ -1014,11 +1114,7 @@ func (g *KongDowngradeGuard) hold(acc *Account, rev int64, stage, evidence strin
 	}
 	g.sync(acc.ID)
 	a.knownOp = op
-	if acc.Extra == nil {
-		acc.Extra = map[string]any{}
-	}
-	acc.Extra["kong_downgrade_guard_hold"] = map[string]any{"op": op, "stage": stage}
-	acc.Schedulable = false
+	kongGuardNoteHold(acc, h, rev+1)
 	slog.Warn("kong downgrade guard: 已关闭账号调度", "account_id", acc.ID, "stage", stage, "evidence", evidence, "op", op,
 		"window_from", from.UTC(), "window_unknown", unknown)
 	if stage == KongGuardStageSuspect {
@@ -1052,10 +1148,41 @@ func (g *KongDowngradeGuard) onFingerprint(res kongGuardResult) {
 		g.onConfirm(res, now)
 	case kongGuardPurposeDetect:
 		if res.fpVerdict == kongGuardFPLuna && g.cfg.Mode == KongGuardModeOn {
-			if acc, ok := g.eligible(id); ok {
-				g.hold(acc, job.rev, KongGuardStageConfirmed, "fingerprint_luna", now)
-			}
+			g.settleDetect(res, now)
 		}
+	}
+}
+
+// settleDetect 提交检测任务的 luna 结论：关掉账号；检测期间已因被上游限制停用的（版本只差停用的那一次，中间没有人动过开关），转成确认
+// 降档、由人处理。
+func (g *KongDowngradeGuard) settleDetect(res kongGuardResult, now time.Time) {
+	id, job := res.job.accountID, res.job
+	if !g.restored {
+		g.redo[id] = res // 上一次写库的结果不明，快照还是旧的
+		return
+	}
+	acc, ok := g.eligible(id)
+	if ok {
+		g.hold(acc, job.rev, KongGuardStageConfirmed, "fingerprint_luna", now)
+		return
+	}
+	ctx, cancel := g.dbCtx()
+	defer cancel()
+	if acc == nil { // 账号改成了停用，不在快照里：现读
+		var err error
+		if acc, err = g.accounts.GetByID(ctx, id); err != nil {
+			if !errors.Is(err, ErrAccountNotFound) {
+				g.redo[id] = res
+			}
+			return
+		}
+	}
+	if !kongGuardRestricted(acc) || kongGuardRevOf(acc.Extra) != job.rev+1 {
+		return
+	}
+	if _, err := g.updateHeld(ctx, id, kongGuardHoldFromExtra(acc.Extra).Op, job.rev+1, kongGuardLunaPatch(res.fpTestID)); err != nil {
+		slog.Error("kong downgrade guard: 转成确认降档失败，下一轮再写", "account_id", id, "error", err)
+		g.redo[id] = res
 	}
 }
 
@@ -1069,15 +1196,19 @@ func (g *KongDowngradeGuard) onConfirm(res kongGuardResult, now time.Time) {
 	defer cancel()
 	switch res.fpVerdict {
 	case kongGuardFPLuna:
-		ok, err := g.store.UpdateHold(ctx, id, job.op, job.rev, map[string]any{"stage": KongGuardStageConfirmed, "fp_test_id": res.fpTestID, "next_fp_at": nil})
+		ok, err := g.updateHeld(ctx, id, job.op, job.rev, map[string]any{"stage": KongGuardStageConfirmed, "fp_test_id": res.fpTestID, "next_fp_at": nil})
 		if err != nil {
-			slog.Error("kong downgrade guard: 写入确认失败，下一轮重测", "account_id", id, "error", err)
+			slog.Error("kong downgrade guard: 写入确认失败，下一轮再写", "account_id", id, "error", err)
+			g.redo[id] = res
 			return
 		}
 		if ok {
 			slog.Warn("kong downgrade guard: 确认降档，保持关闭，交人处理", "account_id", id, "op", job.op)
 		}
 	case kongGuardFPNormal:
+		if g.restrictInsteadOfRelease(ctx, id, res, now) {
+			return
+		}
 		until := now.Add(kongGuardCooldown).UTC()
 		ok, err := g.store.ReleaseFalseAlarm(ctx, id, job.op, job.rev, KongGuardEvent{AccountID: id, Op: job.op, Kind: KongGuardEventFalseAlarm,
 			Detail: map[string]any{"cooldown_until": until, "test_id": res.fpTestID}})
@@ -1249,6 +1380,8 @@ func (r kongGuardTesterRunner) Begin(ctx context.Context, accountID int64, model
 type kongGuardTesterRun struct{ run *KongFingerprintRun }
 
 func (r kongGuardTesterRun) Abort() { r.run.Abort() }
+
+func (r kongGuardTesterRun) Parts() []KongFingerprintRunPart { return r.run.Summary().Parts }
 
 // Run 执行测试，收集最终结论。
 func (r kongGuardTesterRun) Run(ctx context.Context) (*KongFingerprintTestResult, string, *KongFingerprintBank, error) {

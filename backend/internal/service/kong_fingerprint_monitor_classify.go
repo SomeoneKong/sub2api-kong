@@ -286,9 +286,10 @@ func kongFPMAdmit(account *Account, snap KongFPMSnapshot, now time.Time) string 
 	return ""
 }
 
-// kongFPMInScope 判断账号是否在巡测范围内（§1）：OpenAI OAuth、状态 active，影子账号与 Agent Identity 账号除外。
+// kongFPMInScope 判断账号是否在巡测范围内（§1）：OpenAI OAuth、状态 active，影子账号与 Agent Identity 账号除外；正因被上游
+// 限制而静置的账号也除外，静置期间不发模型请求。
 func kongFPMInScope(a *Account) bool {
-	return a != nil && a.IsOpenAIOAuth() && a.Status == StatusActive && !a.IsShadow() && !a.IsOpenAIAgentIdentity()
+	return a != nil && a.IsOpenAIOAuth() && a.Status == StatusActive && !a.IsShadow() && !a.IsOpenAIAgentIdentity() && !kongGuardRestricted(a)
 }
 
 // kongFPMRateLimited 是账号此刻是否在被上游限流。

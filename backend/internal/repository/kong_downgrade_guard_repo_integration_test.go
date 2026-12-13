@@ -386,3 +386,41 @@ func TestKongGuardDeleteKeepsUnfinalizedHolds(t *testing.T) {
 	require.Equal(t, 2, left[ops["open"]], "汇总未定稿的 hold 与汇总都留着")
 	require.Zero(t, left[ops["done"]], "汇总已定稿的可以清理")
 }
+
+// 被上游限制的账号：接回只认这个阶段，旧版本的写入不生效。
+func TestKongGuardRestrictedRelease(t *testing.T) {
+	f := newKongGuardFixture(t)
+	ctx := context.Background()
+	holdRestricted := func(id, rev int64, op string) {
+		pct := 45.5
+		next := time.Now().UTC().Add(4 * time.Hour)
+		ok, err := f.repo.Hold(ctx, service.KongGuardHoldInput{AccountID: id, GroupID: f.groupID, ExpectedRev: rev,
+			Hold: service.KongGuardHold{Op: op, Stage: service.KongGuardStageRestricted, Evidence: "output_held", HeldAt: time.Now().UTC(),
+				QuietHours: 4, NextTestAt: &next, Pct24h: &pct},
+			Event: service.KongGuardEvent{AccountID: id, Op: op, Kind: service.KongGuardEventHold}})
+		require.NoError(t, err)
+		require.True(t, ok)
+	}
+	release := func(id, rev int64, op string) bool {
+		ok, err := f.repo.ReleaseRestricted(ctx, id, op, rev, service.KongGuardEvent{AccountID: id, Op: op, Kind: service.KongGuardEventRestrictRelease})
+		require.NoError(t, err)
+		return ok
+	}
+
+	id := f.account(t, true)
+	require.True(t, f.hold(t, id, 0, "op-suspect"))
+	require.False(t, release(id, 1, "op-suspect"), "待确认的停用不能按被限制接回")
+	require.NoError(t, f.accounts.SetSchedulable(ctx, id, true))
+	_, rev, _ := kongGuardState(t, id)
+
+	holdRestricted(id, rev, "op-1")
+	ok, err := f.repo.ReleaseFalseAlarm(ctx, id, "op-1", rev+1, service.KongGuardEvent{AccountID: id, Op: "op-1", Kind: service.KongGuardEventFalseAlarm})
+	require.NoError(t, err)
+	require.False(t, ok, "被限制的停用不能按误报撤销")
+	require.False(t, release(id, rev, "op-1"), "旧版本不得接回")
+	require.True(t, release(id, rev+1, "op-1"))
+	schedulable, rev2, op := kongGuardState(t, id)
+	require.True(t, schedulable)
+	require.Equal(t, rev+2, rev2)
+	require.Empty(t, op)
+}
