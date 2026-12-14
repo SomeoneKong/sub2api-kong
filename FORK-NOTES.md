@@ -132,6 +132,21 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
   `startOpenAISSEKeepalive` 发心跳，已覆盖；`handleStreamingResponse`（非透传）自己写注释心跳，没有改，账号关掉透传时这个问题会回来。
 - **保活事件有时长上限**（`openAISSEKeepaliveEventLimit`，请求级），之后改回注释，避免上游连着却一直不出字时客户端无限等下去。
 
+### 可提给上游的排队名额与错误详情修复
+
+两个独立提交，只改上游文件。
+
+- **排队名额在选号后被抢满时重新选号**（`openai_gateway_handler.go` 的 `openAISlotAcquireQueueFull` 与各入口选号循环里的一处 `continue`）：
+  选号时看到已绑定账号还有排队名额，到登记排队时已被并发请求占掉，原来直接回 429，codex 收到后整个任务中断。现在重新选号，选号
+  看到名额已满就按既有规则临时溢出到其他账号；每个请求最多重选 3 次，用尽仍回 429；没有会话（`sessionHash` 为空）
+  的入口不会排进这个小队列，照旧直接回 429。不能把该账号排除掉再选，那样会把整个会话改绑
+  到别的账号。`openai_account_scheduler.go` 的高级调度对已绑定账号不看排队数，重选仍会选中它，这条路径的行为不变（线上没有开）。
+- **流内失败的错误详情只留与失败有关的字段**（`service/openai_stream_failure_detail.go`，由 `recordOpenAIStreamUpstreamError` 调用）：
+  `response.failed` 带整个响应对象，原来按字节截前 2048 字节，留下的是 instructions 等对话内容，反而丢了原因。按白名单取字段，上游新增
+  的内容字段不会漏进日志，残缺的 JSON 不记；`error` 也逐个字段取，因为共享账号可能在 `error.misalignment` 里收到别人的审查说明。compact 回退
+  （`appendOpenAICompactFallbackRetryOps`）与流内 `cyber_policy` 的 `Body` 仍按原文截断：前者线上没有配置，后者实际收到的是不带响应
+  对象的裸 `error` 帧。
+
 ### 可提给上游的推理档位记录修正
 
 用量记录里的推理档位取实际生效的值。两个提交只改上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之
