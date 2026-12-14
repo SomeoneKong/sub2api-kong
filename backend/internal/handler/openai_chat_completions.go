@@ -315,6 +315,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 			continue
 		}
+		if slotResult == openAISlotAcquireQueueFull {
+			continue
+		}
 		if slotResult != openAISlotAcquireOK {
 			return
 		}

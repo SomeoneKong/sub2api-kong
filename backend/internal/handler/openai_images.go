@@ -251,6 +251,9 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 			}
 			continue
 		}
+		if slotResult == openAISlotAcquireQueueFull {
+			continue
+		}
 		if slotResult != openAISlotAcquireOK {
 			return
 		}

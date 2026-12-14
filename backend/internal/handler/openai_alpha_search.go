@@ -201,6 +201,9 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			}
 			continue
 		}
+		if slotResult == openAISlotAcquireQueueFull {
+			continue
+		}
 		if slotResult != openAISlotAcquireOK {
 			return
 		}
