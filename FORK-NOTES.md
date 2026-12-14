@@ -42,7 +42,7 @@
   `DESIGN-openai-fingerprint-monitor.md`）
 - **fork 自身必须适配的部分**（版本检查、发布标识）
 
-另有四个可提给上游的修复，排在定制清单最前面（见下文挂点一节的前三小节），上游合并后在 rebase 时丢掉。
+另有几个可提给上游的修复，排在定制清单最前面（见下文挂点一节开头标题带“可提给上游”的几小节），上游合并后在 rebase 时丢掉。
 
 有三处是**结构性的、不随上游版本变化的约束**，值得写在这里而不是只留在 commit 里：
 
@@ -120,11 +120,17 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 
 ### 可提给上游的流式心跳修复
 
-合成终止帧前停拍：上游只发裸 `error` 就 EOF 时，`/v1/responses` 透传合成 `response.failed` 之前先停心跳。这个提交只改上游
-文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之删除。
+两个提交，都只改上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之删除。
+
+- 合成终止帧前停拍：上游只发裸 `error` 就 EOF 时，`/v1/responses` 透传合成 `response.failed` 之前先停心跳。
+- 发给 Codex 的心跳用保活事件：首个输出之前，心跳写 `event: keepalive` 而不是 SSE 注释，其他客户端仍写注释。
 
 - **透传主循环经心跳安装前取得的 writer（`w`）写出**，这种写法不会自动停拍：不经 `c.Writer` 的写出之前都要先 `stopKeepalive()`。
   上游在透传里新增这类写出点时照此处理。
+- **Codex 的流空闲计时（缺省 300 秒）只被解析出来的事件重置，注释不算**。上游静默超过 300 秒（账号被开输出审核时，首个字节
+  要等全部生成完）而网关只发注释，Codex 会断开重连、白跑一次。`/v1/responses` 透传（含 Codex 的流式压缩）经
+  `startOpenAISSEKeepalive` 发心跳，已覆盖；`handleStreamingResponse`（非透传）自己写注释心跳，没有改，账号关掉透传时这个问题会回来。
+- **保活事件有时长上限**（`openAISSEKeepaliveEventLimit`，请求级），之后改回注释，避免上游连着却一直不出字时客户端无限等下去。
 
 ### 可提给上游的推理档位记录修正
 
