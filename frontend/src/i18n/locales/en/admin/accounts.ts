@@ -409,6 +409,10 @@ export default {
       subscriptionAbnormal: 'Abnormal',
       subscriptionExpires: 'Expires',
       // Capacity status tooltips
+      kongPersistentSwitch: {
+        label: 'Accept persistent requests',
+        hint: 'When off, GPT-6.3 persistent reasoning requests are not routed to this account. Other requests are unaffected'
+      },
       kongSessionLimit: {
         label: 'Max sessions',
         placeholder: 'Unlimited',

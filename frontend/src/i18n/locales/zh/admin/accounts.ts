@@ -253,6 +253,10 @@ export default {
       subscriptionAbnormal: '异常',
       subscriptionExpires: '到期',
       // 容量状态提示
+      kongPersistentSwitch: {
+        label: '接受 persistent 请求',
+        hint: '关闭后，GPT-6.3 的 persistent（持久推理）请求不会分到这个账号，其他请求不受影响'
+      },
       kongSessionLimit: {
         label: '最大会话数',
         placeholder: '不限制',
