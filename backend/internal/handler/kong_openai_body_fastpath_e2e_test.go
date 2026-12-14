@@ -597,6 +597,33 @@ func kongFPJSONValue(value any) any {
 	return kongFPMask(decoded)
 }
 
+// kongFPDropOutputReview 去掉输出审核的逐请求记录：它全是时刻，基准录制时也还没有。去掉后没有别的特征时那一列按空处理。
+func kongFPDropOutputReview(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		if _, isOpsEvent := typed["at_unix_ms"]; isOpsEvent {
+			delete(typed, "kong")
+		}
+		for key, inner := range typed {
+			if features, ok := inner.(map[string]any); ok && key == "KongRequestFeatures" {
+				if _, has := features["review"]; has {
+					delete(features, "review")
+					if len(features) == 0 {
+						typed[key] = nil
+					}
+				}
+				continue
+			}
+			kongFPDropOutputReview(inner)
+		}
+	case []any:
+		for _, inner := range typed {
+			kongFPDropOutputReview(inner)
+		}
+	}
+	return value
+}
+
 func kongFPHeaders(header http.Header) map[string][]string {
 	out := make(map[string][]string, len(header))
 	for key, values := range header {
@@ -627,14 +654,17 @@ func runKongFPCase(t *testing.T, tc kongFPCase) kongFPOutcome {
 		ContextKeys:     map[string]any{},
 	}
 	for _, log := range usageRepo.logs {
-		outcome.Usage = append(outcome.Usage, kongFPJSONValue(log))
+		outcome.Usage = append(outcome.Usage, kongFPDropOutputReview(kongFPJSONValue(log)))
 	}
 	for key, value := range c.Keys {
+		if key == "kong_output_review_recorder" || key == "kong_output_review_attempts" {
+			continue
+		}
 		if kongFPVolatileKey.MatchString(key) {
 			outcome.ContextKeys[key] = "<masked>"
 			continue
 		}
-		outcome.ContextKeys[key] = kongFPJSONValue(value)
+		outcome.ContextKeys[key] = kongFPDropOutputReview(kongFPJSONValue(value))
 	}
 	sink.mu.Lock()
 	for _, event := range sink.events {

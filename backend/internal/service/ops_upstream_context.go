@@ -532,6 +532,8 @@ type OpsUpstreamErrorEvent struct {
 	// the final client-visible failure; recovered attempts remain provider-health
 	// telemetry and do not count as failed requests.
 	SkipMonitoring bool `json:"-"`
+
+	Kong *KongStreamAttempt `json:"kong,omitempty"` // [kong] 失败尝试的输出审核记录
 }
 
 const (
