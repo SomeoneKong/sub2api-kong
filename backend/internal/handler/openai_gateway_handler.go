@@ -968,6 +968,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			}
 			continue
 		}
+		if slotResult == openAISlotAcquireQueueFull {
+			continue
+		}
 		if slotResult != openAISlotAcquireOK {
 			return
 		}
@@ -1643,6 +1646,9 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 				h.handleOpenAIProfitVetoExhausted(c, streamStarted, reqLog, profitVetoCount)
 				return
 			}
+			continue
+		}
+		if slotResult == openAISlotAcquireQueueFull {
 			continue
 		}
 		if slotResult != openAISlotAcquireOK {
@@ -2608,7 +2614,7 @@ func (h *OpenAIGatewayHandler) acquireResponsesUserSlot(
 	return wrapReleaseOnDone(ctx, userReleaseFunc), true
 }
 
-// openAISlotAcquireResult 是账号槽位获取的三态结果。
+// openAISlotAcquireResult 是账号槽位获取的结果。
 type openAISlotAcquireResult int
 
 const (
@@ -2619,7 +2625,27 @@ const (
 	// 未写任何响应；调用方应经 recordOpenAIProfitVeto 把该账号加入本请求排除集
 	// 后重新选号，全池耗尽由下一轮选号返回标准 no available accounts。
 	openAISlotAcquireProfitVetoed
+	// openAISlotAcquireQueueFull：选号时会话绑定账号的排队名额还有空，登记排队时已被并发请求
+	// 占满。只在传入了 sessionHash 时返回，未写任何响应；调用方应直接重新选号，且不排除该
+	// 账号——选号看到名额已满时会临时溢出到其他账号并保留会话绑定，排除则会把整个会话改绑过去。
+	openAISlotAcquireQueueFull
 )
+
+// maxAccountQueueFullRetries 限制单个请求因排队名额被抢满而重新选号的次数，用尽后返回 429。
+const (
+	maxAccountQueueFullRetries    = 3
+	accountQueueFullRetryCountKey = "openai_account_queue_full_retries"
+)
+
+// takeAccountQueueFullRetry 消耗一次重新选号的机会，没有剩余时返回 false。
+func takeAccountQueueFullRetry(c *gin.Context) bool {
+	used := c.GetInt(accountQueueFullRetryCountKey)
+	if used >= maxAccountQueueFullRetries {
+		return false
+	}
+	c.Set(accountQueueFullRetryCountKey, used+1)
+	return true
+}
 
 // openAIWSTurnPricing 持有 WebSocket 连接内「当前 turn」的计费定价时刻。
 // 由 BeforeTurn 在每个 turn 开始时冻结，AfterTurn 的用量提交读取它；turn 在
@@ -2879,6 +2905,9 @@ func (h *OpenAIGatewayHandler) acquireOpenAIAccountSlot(
 			zap.Int("max_waiting", selection.WaitPlan.MaxWaiting),
 		)
 		kongHotNoteRequestWait(c, account.ID, service.KongHotWaitRejected) // [kong] 限速挤压
+		if sessionHash != "" && takeAccountQueueFullRetry(c) {
+			return nil, openAISlotAcquireQueueFull
+		}
 		writeError(http.StatusTooManyRequests, "rate_limit_error", gatewayQueueFullCode, "Too many pending requests, please retry later")
 		return nil, openAISlotAcquireFailed
 	}
