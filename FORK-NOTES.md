@@ -357,6 +357,21 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
   `OpenAIPersistentSwitchField`、`syncFormFromAccount` 里取值、提交前的 `applyPersistentSwitch`，
   `i18n/locales/{en,zh}/admin/accounts.ts` 的 `kongPersistentSwitch` 段。
 
+### 输出审核的逐请求记录
+
+设计见 `DESIGN-openai-output-review-record.md`。主体在 `service/kong_output_review.go` 与 `handler/kong_output_review.go`。
+
+- **透传里五处单行**（`openai_gateway_passthrough.go`）：`doOpenAIUpstream` 之前 `kongStartOutputReview`（每次发送新建，不能提到循环外）；
+  流处理返回错误后的第一行 `fail`；成功后 `kongWithOutputReview` 并入特征（只在流式分支）；读流函数里取出记录器，`observer.ObserveOpenAI`
+  之后 `observe`（要在改写事件内容之前，用上游的原文）。
+- **错误日志四处入队之前附加**：`ops_error_logger.go` 的一般失败、已恢复、带内错误三处 `kongAttachStreamAttempts`；`cyber_policy` 的在
+  `openai_gateway_handler.go` 的 goroutine 里，先在请求里取好再传进去。一次尝试已经有错误事件的在这时才并上去（compact 回退的
+  事件在流处理返回之后才登记），归属靠每次发送前记下的清单长度，所以上游不能改成往清单中间插。必须放在最后一步：`upstream_errors` 参与“要不要记、算谁的错”
+  的判断，提前放进去会多记、错分类。
+- **上游加的字段**：`OpsUpstreamErrorEvent.Kong` 一行，`KongRequestFeatures.Review` 与它的 `IsEmpty`。
+- **复核**：透传以错误收尾时仍然不产生用量行（`handleErr != nil` 就 `return nil, …`），否则同一次尝试会在两边各记一份；上游新增输出类
+  事件时看 `response.*.delta` 与 `output_item.added` 是否仍能覆盖第一个输出；`upstream_errors` 有没有新的按条数的统计。
+
 ### codex 响应的 `x-reasoning-included`
 
 - **分两步写：handler 先写，Responses 各成功出口再按上游重写**。响应头可能在选定上游之前就提交——流式排队等槽的心
