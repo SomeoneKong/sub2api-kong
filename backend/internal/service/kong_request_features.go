@@ -36,6 +36,8 @@ type KongRequestFeatures struct {
 	ReissuedLen *int   `json:"reissued_len,omitempty"`
 	// Bytes 是这个请求的上下行字节数（kong_request_bytes.go），在提交用量之前合并进来。
 	Bytes *KongRequestBytesFeature `json:"bytes,omitempty"`
+	// Review 是这次尝试的输出审核记录（kong_output_review.go）。
+	Review *KongOutputReview `json:"review,omitempty"`
 }
 
 // IsEmpty 报告这份特征一项都没有——那时不该往库里写一个空对象。
@@ -43,7 +45,7 @@ func (f *KongRequestFeatures) IsEmpty() bool {
 	if f == nil {
 		return true
 	}
-	return f.StateFP == "" && f.StateLen == nil && f.ReissuedFP == "" && f.ReissuedLen == nil && f.Bytes == nil
+	return f.StateFP == "" && f.StateLen == nil && f.ReissuedFP == "" && f.ReissuedLen == nil && f.Bytes == nil && f.Review == nil
 }
 
 // KongFeatureRecorder 是一轮的特征容器，所有方法对 nil 接收者安全。
