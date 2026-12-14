@@ -58,6 +58,51 @@ func TestStartOpenAISSEKeepalive_WorksWithoutCompactMarker(t *testing.T) {
 	require.Contains(t, rec.Body.String(), ": keepalive\n\n")
 }
 
+// Codex 的流空闲计时只被解析出来的事件重置，注释不算：发给 Codex 的每一拍都必须是
+// 保活事件，且同样不计入语义输出，pre-output failover 照常可用。
+func TestStartOpenAISSEKeepalive_CodexClientGetsKeepaliveEvents(t *testing.T) {
+	for name, header := range map[string][2]string{
+		"user agent": {"User-Agent", "codex_exec/0.177.3 (Mac OS 26.1.0; arm64) unknown (codex_exec; 0.177.3)"},
+		"originator": {"originator", "codex-tui"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, rec := newPassthroughKeepaliveTestContext(t)
+			c.Request.Header.Set(header[0], header[1])
+			stop := startOpenAISSEKeepalive(c, keepaliveTestInterval)
+			defer stop()
+			waitForKeepaliveBeats()
+
+			require.True(t, StopOpenAICompactSSEKeepaliveCommitted(c), "心跳应当提交响应头")
+			body := rec.Body.String()
+			require.NotEmpty(t, body)
+			require.Empty(t, strings.ReplaceAll(body, "event: keepalive\ndata: {\"type\":\"keepalive\"}\n\n", ""))
+			require.Equal(t, -1, OpenAICompactKeepaliveAdjustedWrittenSize(c), "保活事件不算语义输出")
+		})
+	}
+}
+
+// 上游卡死时不能让 Codex 永远等下去：超过上限改回注释，由客户端的空闲上限收掉。
+// 计时是请求级的，换号重试不重新起算。
+func TestOpenAISSEKeepaliveFrame_EventsStopAfterLimit(t *testing.T) {
+	c, _ := newPassthroughKeepaliveTestContext(t)
+	c.Request.Header.Set("User-Agent", "codex_cli_rs/0.177.3")
+	startOpenAISSEKeepalive(c, time.Hour)()
+	start := openAICompactSSEKeepaliveAccountingFor(c).startedAt
+	time.Sleep(time.Millisecond)
+	startOpenAISSEKeepalive(c, time.Hour)()
+	value, _ := c.Get(openAICompactSSEKeepaliveKey)
+	k, ok := value.(*openAICompactSSEKeepalive)
+	require.True(t, ok)
+	require.Equal(t, start, k.accounting.startedAt, "第二次尝试沿用第一次的起点")
+
+	require.Equal(t, openAISSEKeepaliveEvent, k.frame(start.Add(30*time.Second)))
+	require.Equal(t, openAISSEKeepaliveEvent, k.frame(start.Add(openAISSEKeepaliveEventLimit)))
+	require.Equal(t, openAISSEKeepaliveComment, k.frame(start.Add(openAISSEKeepaliveEventLimit+time.Second)))
+
+	k.codexClient = false
+	require.Equal(t, openAISSEKeepaliveComment, k.frame(start.Add(30*time.Second)))
+}
+
 // 🔴 最要紧的一条:心跳字节【不得】把请求判成「已向客户端写出语义响应」，
 // 否则上游 429/5xx 时不再换号 —— 这正是 #3887 加固的那条不变量，
 // 透传路径的 pre-output failover 完全依赖它。

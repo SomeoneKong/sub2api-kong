@@ -63,13 +63,14 @@ func (u *openAIPassthroughKeepaliveUpstream) callIDs() []int64 {
 // 推进上游，不依赖 sleep 时序。
 type openAIPassthroughKeepaliveWriter struct {
 	gin.ResponseWriter
-	once   sync.Once
-	notify chan struct{}
+	heartbeat string
+	once      sync.Once
+	notify    chan struct{}
 }
 
 func (w *openAIPassthroughKeepaliveWriter) Write(p []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(p)
-	if bytes.Contains(p, []byte(": keepalive\n\n")) {
+	if string(p) == w.heartbeat {
 		w.once.Do(func() { close(w.notify) })
 	}
 	return n, err
@@ -106,7 +107,7 @@ func newOpenAIPassthroughKeepaliveHandler(t *testing.T, upstream service.HTTPUps
 	return h
 }
 
-func newOpenAIPassthroughKeepaliveContext(t *testing.T) (*gin.Context, *httptest.ResponseRecorder, *openAIPassthroughKeepaliveWriter) {
+func newOpenAIPassthroughKeepaliveContext(t *testing.T, userAgent, heartbeat string) (*gin.Context, *httptest.ResponseRecorder, *openAIPassthroughKeepaliveWriter) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	rec := httptest.NewRecorder()
@@ -114,6 +115,7 @@ func newOpenAIPassthroughKeepaliveContext(t *testing.T) (*gin.Context, *httptest
 	body := []byte(`{"model":"gpt-5.1","stream":true,"input":"hello"}`)
 	c.Request = httptest.NewRequest(http.MethodPost, "/openai/v1/responses", bytes.NewReader(body))
 	c.Request.Header.Set("Content-Type", "application/json")
+	c.Request.Header.Set("User-Agent", userAgent)
 	groupID := int64(3135)
 	c.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{
 		ID: 99, GroupID: &groupID,
@@ -121,12 +123,24 @@ func newOpenAIPassthroughKeepaliveContext(t *testing.T) (*gin.Context, *httptest
 		User:  &service.User{ID: 100},
 	})
 	c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 100})
-	writer := &openAIPassthroughKeepaliveWriter{ResponseWriter: c.Writer, notify: make(chan struct{})}
+	writer := &openAIPassthroughKeepaliveWriter{ResponseWriter: c.Writer, heartbeat: heartbeat, notify: make(chan struct{})}
 	c.Writer = writer
 	return c, rec, writer
 }
 
 func TestOpenAIGatewayHandlerResponsesPassthroughKeepaliveFailoverAcrossAttempts(t *testing.T) {
+	for _, tc := range []struct{ name, userAgent, heartbeat string }{
+		{"comment", "curl/8.0", ": keepalive\n\n"},
+		{"codex event", "codex_cli_rs/0.177.3", "event: keepalive\ndata: {\"type\":\"keepalive\"}\n\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testOpenAIPassthroughKeepaliveFailoverAcrossAttempts(t, tc.userAgent, tc.heartbeat)
+		})
+	}
+}
+
+func testOpenAIPassthroughKeepaliveFailoverAcrossAttempts(t *testing.T, userAgent, heartbeat string) {
+	t.Helper()
 	firstBody, firstWriter := io.Pipe()
 	sseHeader := func() http.Header { return http.Header{"Content-Type": []string{"text/event-stream"}} }
 	upstream := &openAIPassthroughKeepaliveUpstream{responses: []*http.Response{
@@ -135,7 +149,7 @@ func TestOpenAIGatewayHandlerResponsesPassthroughKeepaliveFailoverAcrossAttempts
 		{StatusCode: http.StatusOK, Header: sseHeader(), Body: io.NopCloser(strings.NewReader(openAIPassthroughKeepaliveSuccessSSE))},
 	}}
 	h := newOpenAIPassthroughKeepaliveHandler(t, upstream)
-	c, rec, writer := newOpenAIPassthroughKeepaliveContext(t)
+	c, rec, writer := newOpenAIPassthroughKeepaliveContext(t, userAgent, heartbeat)
 
 	done := make(chan struct{})
 	go func() { h.Responses(c); close(done) }()
@@ -158,7 +172,7 @@ func TestOpenAIGatewayHandlerResponsesPassthroughKeepaliveFailoverAcrossAttempts
 	body := rec.Body.String()
 	require.Equal(t, []int64{1, 2, 3}, upstream.callIDs(), "前一次尝试的心跳字节不得阻止第二次尝试换号: body=%q", body)
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Contains(t, body, ": keepalive\n\n", "第一次尝试必须真实写出心跳")
+	require.Contains(t, body, heartbeat, "第一次尝试必须真实写出心跳")
 	require.Equal(t, 1, strings.Count(body, "event: response.completed"), "成功流只允许一个 completed")
 	require.NotContains(t, body, "response.failed", "可换号的首输出前错误不得写给客户端")
 	require.NotContains(t, body, "Overloaded", "可换号的首输出前错误不得写给客户端")
