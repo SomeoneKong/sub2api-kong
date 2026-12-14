@@ -705,6 +705,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		c.Request.Context(), c, sessionHashBody, reqModel,
 	))
 	c.Request = c.Request.WithContext(service.KongWithSessionCountHash(c.Request.Context(), sessionHash)) // [kong] 账号槽连带续期会话
+	c.Request = c.Request.WithContext(service.KongWithPersistentRequest(c.Request.Context(), body))       // [kong] 选号跳过不接 persistent 的账号
 	requireCompact := legacyCompact
 
 	maxAccountSwitches := h.maxAccountSwitches
@@ -800,6 +801,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 						h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error", service.OpenAIImageSizeTierUnsupportedMessage(imageSize, tier), streamStarted)
 						return
 					}
+				}
+				if h.kongRejectPersistentUnavailable(c, apiKey.GroupID, forwardModel, requiredCapability, streamStarted) { // [kong] 候选账号全都不接 persistent
+					return
 				}
 				cls := classifyNoAccountErrorFromGin(c, h.gatewayService, apiKey, reqModel, reqModel, requestPlatform)
 				cls = classifySelectionFailureError(err, cls)
@@ -1518,6 +1522,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	// 分组利润控制：Messages 文本入口同样请求级装门并固定 pricingAt。
 	msgPricingCtx, pricingAt := h.gatewayService.WithOpenAIRequestPricingContext(c.Request.Context(), apiKey.GroupID)
 	c.Request = c.Request.WithContext(msgPricingCtx)
+	c.Request = c.Request.WithContext(service.KongWithPersistentRequest(c.Request.Context(), body)) // [kong] 选号跳过不接 persistent 的账号
 
 	// composite 账号池 per-attempt 平台策略状态：被配额/渠道限制拒绝的平台记入
 	// deniedPlatforms，重选时以 filtered candidate ctx 传 selector 做整平台 mask；
@@ -3364,6 +3369,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		// input, so it must not be held to the original continuation chain.
 		strictPreviousResponseAffinity := previousResponseID != "" && requestPlatform == service.PlatformOpenAI
 		schedulePreviousResponseCanMove := previousResponseCanMove && !strictPreviousResponseAffinity
+		wsSelectionCtx = service.KongWithPersistentRequest(wsSelectionCtx, wsAttemptMessage) // [kong] 选号跳过不接 persistent 的账号；重放时按本轮的请求体重新判断
 		reqLog.Debug("openai.websocket_account_selecting", zap.Int("excluded_account_count", len(failedAccountIDs)))
 		selection, scheduleDecision, err := h.gatewayService.SelectAccountWithSchedulerForCapability(
 			wsSelectionCtx,
@@ -3635,6 +3641,9 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				if decision := h.checkSecurityAuditStage(c, reqLog, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, model, payload, "subsequent_turn"); decision != nil && !decision.AllowNextStage {
 					writeSecurityAuditWSError(ctx, wsConn, decision)
 					return service.NewOpenAIWSClientCloseError(securityAuditWSCloseStatus(decision), securityAuditWSCloseReason(decision), nil)
+				}
+				if !h.gatewayService.KongWSPersistentTurnAllowed(ctx, account, payload) { // [kong] 连接中途切到 persistent 而账号不接：让客户端重连重选
+					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account is no longer eligible for this connection, please reconnect", nil)
 				}
 				return nil
 			},

@@ -540,6 +540,9 @@ func openAICompatibleAccountEligibilityFailureReasonBeforeProfit(ctx context.Con
 	if vetoed, reason := openAIImageSizeVetoReason(ctx, account); vetoed {
 		return reason
 	}
+	if kongPersistentVetoed(ctx, account) { // [kong] 账号不接 persistent
+		return kongPersistentDisabledReason
+	}
 	return ""
 }
 
