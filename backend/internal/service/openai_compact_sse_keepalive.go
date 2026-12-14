@@ -9,7 +9,18 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/gin-gonic/gin"
+)
+
+const (
+	openAISSEKeepaliveComment = ": keepalive\n\n"
+	// openAISSEKeepaliveEvent 与 OpenAI 上游在长时间静默时自己发的保活事件同形。
+	// 不带 sequence_number：那是上游给自己的事件编的号，插入一个会与真实编号冲突。
+	openAISSEKeepaliveEvent = "event: keepalive\ndata: {\"type\":\"keepalive\"}\n\n"
+	// openAISSEKeepaliveEventLimit 之后改发注释，让上游卡死的请求最终能被客户端的
+	// 流空闲上限收掉。从本请求第一个心跳器启动算起，跨尝试连续。
+	openAISSEKeepaliveEventLimit = 30 * time.Minute
 )
 
 // openAICompactSSEKeepaliveKey 存放 body-signal compact 请求的下游 SSE 心跳器。
@@ -25,6 +36,8 @@ const openAICompactSSEKeepaliveAccountingKey = "openai_compact_sse_keepalive_acc
 // openAICompactSSEKeepaliveAccounting 是请求级心跳字节计数，跨心跳器实例共享。
 type openAICompactSSEKeepaliveAccounting struct {
 	bytes atomic.Int64
+	// startedAt 是本请求第一个心跳器启动的时刻。
+	startedAt time.Time
 }
 
 func (a *openAICompactSSEKeepaliveAccounting) add(n int) {
@@ -55,12 +68,16 @@ type openAICompactSSEKeepalive struct {
 	writer  gin.ResponseWriter
 	started bool
 	stopped bool
-	// accounting 是本请求所有心跳器已写出的注释字节累计（跨重试/嵌套实例
+	// accounting 是本请求所有心跳器已写出的心跳字节累计（跨重试/嵌套实例
 	// 共享）。心跳不构成语义响应，handler 的"Forward 期间是否已写响应"判定
 	// （failover 放弃换号的依据）必须扣除这部分字节，见
 	// OpenAICompactKeepaliveAdjustedWrittenSize。
 	accounting *openAICompactSSEKeepaliveAccounting
-	stop       chan struct{}
+	// codexClient 为真时心跳用保活事件而不是注释：Codex 的流空闲计时（缺省 300 秒）
+	// 只被解析出来的事件重置，注释不算，上游静默更久时它会断开重连、白跑一次。
+	// 其他客户端仍用注释——有的 SDK 遇到未知事件类型会直接报错。
+	codexClient bool
+	stop        chan struct{}
 }
 
 // StartOpenAICompactSSEKeepalive 为已标记 body-signal 客户端流式的 compact
@@ -90,7 +107,9 @@ func startOpenAISSEKeepalive(c *gin.Context, interval time.Duration) func() {
 	k := &openAICompactSSEKeepalive{
 		writer:     originalWriter,
 		accounting: openAICompactSSEKeepaliveAccountingFor(c),
-		stop:       make(chan struct{}),
+		codexClient: c.Request != nil && openai.IsCodexOfficialClientByHeaders(
+			c.GetHeader("User-Agent"), c.GetHeader("originator")),
+		stop: make(chan struct{}),
 	}
 	c.Set(openAICompactSSEKeepaliveKey, k)
 	wrappedWriter := &openAICompactKeepaliveWriter{ResponseWriter: originalWriter, k: k}
@@ -127,8 +146,16 @@ func startOpenAISSEKeepalive(c *gin.Context, interval time.Duration) func() {
 	}
 }
 
-// beat 在锁内提交（首次）响应头并写出一条 SSE 注释行；返回 false 表示心跳已
-// 停止或下游写入失败，goroutine 应退出。
+// frame 返回 now 时刻这一拍要写出的内容。
+func (k *openAICompactSSEKeepalive) frame(now time.Time) string {
+	if k.codexClient && now.Sub(k.accounting.startedAt) <= openAISSEKeepaliveEventLimit {
+		return openAISSEKeepaliveEvent
+	}
+	return openAISSEKeepaliveComment
+}
+
+// beat 在锁内提交（首次）响应头并写出一拍心跳；返回 false 表示心跳已停止或下游
+// 写入失败，goroutine 应退出。
 func (k *openAICompactSSEKeepalive) beat() bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -144,7 +171,7 @@ func (k *openAICompactSSEKeepalive) beat() bool {
 		k.writer.WriteHeader(http.StatusOK)
 		k.started = true
 	}
-	n, err := k.writer.Write([]byte(": keepalive\n\n"))
+	n, err := k.writer.Write([]byte(k.frame(time.Now())))
 	k.accounting.add(n)
 	if err != nil {
 		k.stopped = true
@@ -238,7 +265,7 @@ func openAICompactSSEKeepaliveAccountingFor(c *gin.Context) *openAICompactSSEKee
 			return accounting
 		}
 	}
-	accounting := &openAICompactSSEKeepaliveAccounting{}
+	accounting := &openAICompactSSEKeepaliveAccounting{startedAt: time.Now()}
 	c.Set(openAICompactSSEKeepaliveAccountingKey, accounting)
 	return accounting
 }
