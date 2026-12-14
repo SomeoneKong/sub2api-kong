@@ -2071,7 +2071,7 @@ func (s *OpenAIGatewayService) recordOpenAIStreamUpstreamError(
 		if maxBytes <= 0 {
 			maxBytes = 2048
 		}
-		detail = truncateString(string(payload), maxBytes)
+		detail = truncateString(openAIStreamFailureDetail(payload), maxBytes)
 	}
 	if c != nil {
 		setOpsUpstreamError(c, statusCode, message, detail)
