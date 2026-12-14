@@ -329,6 +329,34 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
   `i18n/locales/{en,zh}/admin/accounts.ts` 的 `kongSessionLimit` 段。**替换**：`AccountCapacityCell.vue` 会话徽标
   的显示条件与满额提示。
 
+### 账号级的 persistent 开关
+
+账号 extra 的 `kong_persistent_enabled` 写成 `false` 时，GPT-6.3 的 persistent 请求不会选到这个账号；没有这个键的账号照常接。
+逻辑都在 `service/kong_openai_persistent_switch.go`：handler 在选号前给请求 context 打标记，选号资格检查据此跳过不接的账号。
+
+- **两处资格检查各一行，缺一不可**：`openai_gateway_scheduling.go` 的
+  `openAICompatibleAccountEligibilityFailureReasonBeforeProfit`（旧版选号与抢槽后复核）和 `openai_account_scheduler.go` 的
+  `isAccountRequestCompatibleReason`（高级调度器，以及旧版选号里按 `previous_response_id` 续接的那一层），都放在上游的
+  `openAIImageSizeVetoReason` 之后。上游新增选号通路时，看它有没有经过这两处之一。
+- **四个入口各打一次标记**：Responses、Messages（`openai_gateway_handler.go`）与 Chat Completions 在选号循环之前，WS 在外层
+  选号循环里每次选号之前（换号重放时请求体可能已换档位，要按 `wsAttemptMessage` 重新判断）。上游新增能带推理档位的入口时要
+  一并加 `KongWithPersistentRequest`。识别只看档位写法（`disabled` 或 `reasoning.experimental.persistent`）、不看模型名，
+  模型名经渠道或账号映射才变成 GPT-6.3 的也能认出。
+- **WS 连接中途切到 persistent**：连接绑定的账号换不了，`BeforeRequest` 末尾用 `KongWSPersistentTurnAllowed` 按账号当前的
+  设置判断，不接就关连接让客户端重连重选。
+- **开关对之后的选号生效**：已经选好账号的请求（含正在等槽位的）照常做完。
+- **分组的档位上限先于开关**：分组设了 `max_reasoning_effort` 且超限降档时，请求在选号前已改成固定档位，按普通请求处理。
+- **WS 按响应 ID 续接时的缺口**：逐轮检查看的是客户端这一轮发来的帧；persistent 是更早一轮用 `configuration_update` 切的、
+  本轮只发增量时认不出来，连接会在原账号上继续，直到客户端重连。HTTP 请求每次带全量 input，没有这个问题。
+- **只覆盖 OpenAI 平台的分组**：composite 跨平台账号池经通用网关选号，不看这个开关；影子账号只看自己的设置、不看母账号。
+- **调度快照的投影**：候选过滤读的是 `scheduler_cache.go` 的 `filterSchedulerExtra` 裁剪后的 extra，开关键必须在清单里，漏了
+  不报错、开关静默失效。
+- **全都不接时**：Responses 入口回 400 并写明原因（`handler/kong_openai_persistent_switch.go`），不降档；有接的账号、只是此刻忙或限流时仍按
+  容量不足处理。其余入口走通用的无可用账号报错。
+- **前端**（`features/openai-persistent-switch/`）：`EditAccountModal.vue` 的两行 import、透传开关前的
+  `OpenAIPersistentSwitchField`、`syncFormFromAccount` 里取值、提交前的 `applyPersistentSwitch`，
+  `i18n/locales/{en,zh}/admin/accounts.ts` 的 `kongPersistentSwitch` 段。
+
 ### codex 响应的 `x-reasoning-included`
 
 - **分两步写：handler 先写，Responses 各成功出口再按上游重写**。响应头可能在选定上游之前就提交——流式排队等槽的心
