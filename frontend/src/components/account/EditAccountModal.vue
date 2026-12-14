@@ -2043,6 +2043,8 @@
         </p>
       </div>
 
+      <OpenAIPersistentSwitchField v-if="isOpenAIOAuthAccount(account)" v-model="kongAcceptsPersistent" />
+
       <!-- OpenAI 自动透传开关（OAuth/API Key） -->
       <div
         v-if="account?.platform === 'openai' && (account?.type === 'oauth' || account?.type === 'setup-token' || account?.type === 'apikey')"
@@ -3699,6 +3701,8 @@ import {
 import { VERTEX_LOCATION_OPTIONS } from '@/constants/account'
 import OpenAISessionLimitField from '@/features/openai-session-limit/OpenAISessionLimitField.vue'
 import { applyOpenAISessionLimit, isOpenAIOAuthAccount } from '@/features/openai-session-limit/sessionLimit'
+import OpenAIPersistentSwitchField from '@/features/openai-persistent-switch/OpenAIPersistentSwitchField.vue'
+import { acceptsPersistent, applyPersistentSwitch } from '@/features/openai-persistent-switch/persistentSwitch'
 import {
   OPENAI_WS_MODE_CTX_POOL,
   OPENAI_WS_MODE_OFF,
@@ -4931,12 +4935,15 @@ const applyOpenAIModelMappingCredentials = (credentials: Record<string, unknown>
 
 // [kong] OpenAI OAuth 账号的会话数上限（features/openai-session-limit），空即不限制。
 const kongMaxSessions = ref<number | null>(null)
+// [kong] OpenAI OAuth 账号接不接 persistent 请求（features/openai-persistent-switch）。
+const kongAcceptsPersistent = ref(true)
 
 const syncFormFromAccount = (newAccount: Account | null) => {
   if (!newAccount) {
     return
   }
   kongMaxSessions.value = newAccount.max_sessions ?? null
+  kongAcceptsPersistent.value = acceptsPersistent(newAccount)
   // 进入回填窗口：抑制 CN 模式/协议 watcher 联动重置 base_url（见 syncingForm 注释）。
   syncingForm.value = true
   void nextTick(() => {
@@ -6935,6 +6942,7 @@ const handleSubmit = async () => {
     }
 
     applyOpenAISessionLimit(updatePayload, props.account, kongMaxSessions.value) // [kong] 有改动才写回 extra
+    applyPersistentSwitch(updatePayload, props.account, kongAcceptsPersistent.value) // [kong] 有改动才写回 extra
     const canContinue = await ensureAntigravityMixedChannelConfirmed(async () => {
       await submitUpdateAccount(accountID, updatePayload)
     })
