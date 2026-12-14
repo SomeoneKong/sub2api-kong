@@ -1288,6 +1288,7 @@ func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
 			entry.ClientIP = &clientIP
 		}
 
+		kongAttachStreamAttempts(c, entry) // [kong]
 		enqueueOpsErrorLog(ops, entry)
 	}
 }
@@ -1404,6 +1405,7 @@ func logOpsRecoveredUpstream(c *gin.Context, ops *service.OpsService, finalStatu
 		entry.ClientIP = &clientIP
 	}
 	applyOpsLatencyFieldsFromContext(c, entry)
+	kongAttachStreamAttempts(c, entry) // [kong]
 	enqueueOpsErrorLog(ops, entry)
 }
 
@@ -1570,6 +1572,7 @@ func logOpsStreamErrorValue(c *gin.Context, ops *service.OpsService, wireStatus 
 	applyOpsLatencyFieldsFromContext(c, entry)
 	if !streamErr.RequestScoped {
 		applyOpsUpstreamFieldsFromContext(c, entry)
+		kongAttachStreamAttempts(c, entry) // [kong] 请求级结果不带上游归因，此前的尝试由已恢复那一行记
 	}
 	if streamErr.Turn > 0 && !streamErr.RequestScoped {
 		applyOpsStreamErrorSnapshot(entry, streamErr)
