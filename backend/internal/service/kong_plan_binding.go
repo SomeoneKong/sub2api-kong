@@ -168,8 +168,8 @@ func kongPlanGuardianOwner(ctx context.Context, sessionHash string, preserve boo
 	return sessionHash
 }
 
-// kongPlanReuseSticky 是复用会话绑定前的两项检查，返回 false 时不复用、也不删绑定，调用方按"绑定账号暂不可用"
-// 落到正常选号。ownerHash 是绑定所有者的会话哈希；reselect 为真时记下"入层换号、旧账号"，供最终准入后条件替换
+// kongPlanReuseSticky 是复用会话绑定前的检查，返回 false 时不复用、也不删绑定，调用方按"绑定账号暂不可用"
+// 落到正常选号。账号被计划规则暂停、而有正常账号能接时同样不复用，并记下换号。ownerHash 是绑定所有者的会话哈希；reselect 为真时记下"入层换号、旧账号"，供最终准入后条件替换
 // 绑定（guardian 不改父绑定，传 false）。
 func (s *OpenAIGatewayService) kongPlanReuseSticky(ctx context.Context, groupID *int64, ownerHash string, account *Account, reselect bool) bool {
 	rt, now, ok := kongPlanActive()
@@ -177,6 +177,13 @@ func (s *OpenAIGatewayService) kongPlanReuseSticky(ctx context.Context, groupID 
 		return true
 	}
 	res := rt.tier(ctx, account, now)
+	if s.kongPlanLeaveRulePaused(ctx, rt, groupID, res, now) {
+		// 计划规则暂停的账号只作兜底：有正常账号能接就换走，最终准入后条件替换绑定（kong_plan_rule_pause.go）。
+		if key := s.openAISessionCacheKey(ownerHash); reselect && key != "" {
+			kongPlanPendingReselects.note(derefGroupID(groupID), key, account.ID, now)
+		}
+		return false
+	}
 	switch res.Layer {
 	case kongPlanLayerPaused:
 		return false

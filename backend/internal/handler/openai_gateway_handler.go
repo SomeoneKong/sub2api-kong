@@ -3799,7 +3799,14 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					writeSecurityAuditWSError(ctx, wsConn, decision)
 					return service.NewOpenAIWSClientCloseError(securityAuditWSCloseStatus(decision), securityAuditWSCloseReason(decision), nil)
 				}
+				if err := service.KongDispatchBudgetErr(apiKey); err != nil { // [kong] 其他用途共用的放行额度：用完或暂停时拒绝新的一轮
+					kongWriteUsageLimitWS(ctx, wsConn, err)
+					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "billing check failed", err)
+				}
 				if !h.gatewayService.KongWSPersistentTurnAllowed(ctx, account, payload) { // [kong] 连接中途切到 persistent 而账号不接：让客户端重连重选
+					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account is no longer eligible for this connection, please reconnect", nil)
+				}
+				if !h.gatewayService.KongPlanWSRuleTurnAllowed(ctx, apiKey.GroupID, account, turn, payload) { // [kong] 计划规则暂停的号只作兜底：有正常账号能接就请重连换号
 					return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account is no longer eligible for this connection, please reconnect", nil)
 				}
 				return nil
