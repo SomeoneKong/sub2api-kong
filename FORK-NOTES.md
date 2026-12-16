@@ -40,6 +40,7 @@
   生成完才返回时停用、复测、恢复后减半接回，设计见 `DESIGN-account-downgrade-guard.md`）
 - **指纹巡测**（按固定节奏给每个 OpenAI OAuth 账号跑指纹测试、留存原文，异常时加密采样与扩散检查，只记录不处置，设计见
   `DESIGN-openai-fingerprint-monitor.md`）
+- **额度用尽时 Codex 认得的回包**（Responses 端点上额度类的拒绝回 `usage_limit_reached`，见下文挂点一节）
 - **fork 自身必须适配的部分**（版本检查、发布标识）
 
 另有几个可提给上游的修复，排在定制清单最前面（见下文挂点一节开头标题带“可提给上游”的几小节），上游合并后在 rebase 时丢掉。
@@ -83,7 +84,7 @@
 
 ## 各定制的挂点与 rebase 复核
 
-上游文件里的接入点都是单行（少数是函数头几行）、带 `[kong]` 注释。跟进新基线后逐节对一遍：上游改了这些位置，或
+上游文件里的接入点都是单行或判断后直接返回的短守卫（少数是函数头几行）、带 `[kong]` 注释。跟进新基线后逐节对一遍：上游改了这些位置，或
 在附近新增了同类的通路，按各条说的复核。漏接一般不报错，只会让功能在那条通路上静默失效。
 
 ### 可提给上游的两个修复
@@ -603,6 +604,33 @@ routes）与 `features/openai-downgrade-guard/`，主动探测加在 `kong_finge
 - **rebase 时复核**：上游改用量接口的地址、请求头或响应结构（`OpenAIQuotaUsage`）时，巡测的额度读取跟着走同一份；上游改
   `CacheCreditsSnapshot` 的写回内容时，确认它仍只写读数与 credits 余额、不触发用卡。
 - **开关**：环境变量 `KONG_FINGERPRINT_MONITOR`（缺省 `on`，`off` 关闭），其余参数见设计第 8 节。
+
+### 额度用尽时 Codex 认得的回包
+
+Responses 端点（`/v1/responses` 及其子路径，HTTP 与长连接）上，key 的总额度与 5 小时 / 日 / 7 天限额、用户按平台的日 / 周 /
+月额度、订阅的日 / 周 / 月限额用完时，回与上游账号额度用完同一类型的 429：`error.type` 是 `usage_limit_reached`，`error.code`
+一律是网关已有的 `USAGE_LIMIT_EXCEEDED`，带窗口长度 `limit_window_minutes`（两种月额度都是 30 天滚动窗口，记 43200），错误里
+带着恢复时刻的（用户按平台额度）再带 `resets_at`、`resets_in_seconds` 与 `Retry-After`。Codex 按 `type` 认出“用量已用完”：不
+重试，这一轮结束并显示恢复时刻；上游原来的写法（`insufficient_quota`、`rate_limit_exceeded`、`billing_error` 403、长连接直接
+以 1008 关闭）它要么看不出是额度，要么没有恢复时刻。余额不足、其他端点与其他协议不变。主体在 `service/kong_usage_limit.go`
+（认错误、拼回包）与 middleware、handler 各自的 `kong_usage_limit.go`。
+
+- **`code` 为什么不用 `usage_limit_reached`**：Codex 只拿 `code` 区分 `spend_limit_reached`；运维错误日志则按 `type` / `code`
+  归类，认得 `USAGE_LIMIT_EXCEEDED`（归为本地业务限制、P3），不认得 `usage_limit_reached`（会落成 `api_error`、P1）。
+- **中间件两处短守卫**（`api_key_auth.go`）：`abortWithAPIKeyQuotaError` 开头、订阅限额拒绝的 `AbortWithError` 之前。
+- **handler 六处**：`openai_gateway_handler.go` 里 HTTP 的额度检查与在途预留被拒时 `billingErrorDetails` 之前各一个短守卫；长连接
+  建立时的额度检查与在途预留、简易模式每轮的额度检查，关闭连接（或返回关闭错误）之前各一行先发错误事件（带 `status: 429`，
+  Codex 按 HTTP 429 的同一套规则认）。`openai_gateway_count_tokens.go` 里 `/responses/input_tokens` 的额度检查一个短守卫。
+- **响应已经开始流式输出时不用新回包**（排队心跳、compact 保活先提交了响应头）：照旧以原来的写法在流里结束。Codex 在流内的
+  `response.failed` 里本来也不认这个类型；它重试，重试的请求不必排队时在开始输出前被拒，拿到新的 429。
+- **恢复时刻**：只取错误里已有的 `window_resets_at`（用户按平台额度带着它；已经过去的不给）。key 限额与订阅限额的判限处不往错误里
+  带窗口起点（鉴权快照里也没有），这两类只给窗口长度。真要给，得在 `billing_cache_service.go` 判限返回处附上窗口起点。
+- **改到的上游测试**：`api_key_auth_test.go` 里 Responses 端点 key 额度用完的类型与错误码断言；`openai_gateway_handler_test.go`
+  的长连接用例结构多一个 `kongUsageLimitEvent` 字段，两处关闭断言前先读掉错误事件，简易模式每轮复查的两个用例打开它。
+- **rebase 时复核**：上游在 Responses 的 HTTP 或长连接入口新增额度检查的位置、或给额度类错误新增种类时，要接上同样的守卫；上游
+  改了这几类错误的定义（`ErrAPIKeyQuotaExhausted`、`ErrAPIKeyRateLimit*`、`ErrUserPlatform*QuotaExhausted`、订阅的
+  `Err*LimitExceeded`）时看分类还认不认得；运维错误日志改了按 `code` 归类的规则时看 `USAGE_LIMIT_EXCEEDED` 还落在业务限制；上游
+  自己改用 `usage_limit_reached` 时去掉这一定制。
 
 ## 本地验证的已知差异
 
