@@ -35,9 +35,9 @@ type KongUsageLimit struct {
 }
 
 // KongUsageLimitFromError 认出额度类的拒绝：key 的总额度与 5 小时 / 日 / 7 天限额、用户按平台的日 / 周 / 月额度、订阅的
-// 日 / 周 / 月限额。余额不足与其他计费错误不算，返回 false。
+// 日 / 周 / 月限额、其他用途共用的放行额度。余额不足与其他计费错误不算，返回 false。
 //
-// 恢复时刻只取错误里已有的 window_resets_at（用户按平台额度带着它）。key 限额与订阅限额的判限处不往错误里带窗口起点，
+// 恢复时刻只取错误里已有的 window_resets_at（用户按平台额度与放行额度带着它）。key 限额与订阅限额的判限处不往错误里带窗口起点，
 // 这两类不给恢复时刻，只给窗口长度。
 func KongUsageLimitFromError(err error, now time.Time) (KongUsageLimit, bool) {
 	if err == nil {
@@ -58,6 +58,8 @@ func KongUsageLimitFromError(err error, now time.Time) (KongUsageLimit, bool) {
 		ul.WindowMinutes = 7 * 24 * 60
 	case errors.Is(err, ErrUserPlatformMonthlyQuotaExhausted), errors.Is(err, ErrMonthlyLimitExceeded):
 		ul.WindowMinutes = 30 * 24 * 60 // 两种月额度都是 30 天滚动窗口
+	case errors.Is(err, ErrKongDispatchExhausted), errors.Is(err, ErrKongDispatchPaused):
+		// 放行额度没有固定窗口，恢复时刻是主会话预计的下次评估（kong_dispatch_budget.go）
 	default:
 		return KongUsageLimit{}, false
 	}

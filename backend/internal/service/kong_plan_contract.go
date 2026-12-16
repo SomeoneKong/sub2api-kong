@@ -83,7 +83,8 @@ type KongPlanCredits struct {
 // 别的候选都接不住时才用它；为假时不写出，没有暂停的内容指纹与不认这个字段的版本相同。Grace 是第一层的会话宽限（只在
 // 快照里）：给了就与人工约束里的宽限取小，只能更严；热账号限速时执行端写 0，没给时不写出，指纹同样不变。FirstUntil 是
 // 优先承接新会话的截止（只在快照里）：选号开始时刻早于它、满足前置准入时，账号的有余量位置排在所有段之前；没给时不写出。
-// Tilt 是账号倍数（只在快照里），只在发布里有倾斜规则时起作用；没给时不写出。
+// Tilt 是账号倍数（只在快照里），只在发布里有倾斜规则时起作用；没给时不写出。PausedBy 注明暂停的来由（只在快照里、只随
+// paused 为真出现）：rule 是计划规则（账号只作兜底，kong_plan_rule_pause.go），没给时是其他来由；没给时不写出，指纹不变。
 type KongPlanEntry struct {
 	ID             int64               `json:"id"`
 	Tier           string              `json:"tier"`
@@ -94,6 +95,7 @@ type KongPlanEntry struct {
 	MaxConcurrency *int                `json:"max_concurrency"`
 	Credits        *KongPlanCredits    `json:"credits"`
 	Paused         bool                `json:"paused,omitempty"`
+	PausedBy       string              `json:"paused_by,omitempty"`
 	Grace          *int                `json:"grace,omitempty"`
 	FirstUntil     *time.Time          `json:"first_until,omitempty"`
 	Tilt           *KongPlanTilt       `json:"tilt,omitempty"`
@@ -325,6 +327,7 @@ type kongPlanEntryJSON struct {
 	MaxConcurrency *int                    `json:"max_concurrency"`
 	Credits        *kongPlanCreditsJSON    `json:"credits"`
 	Paused         *bool                   `json:"paused"`
+	PausedBy       *string                 `json:"paused_by"`
 	Grace          *int                    `json:"grace"`
 	FirstUntil     *string                 `json:"first_until"`
 	Tilt           *kongPlanTiltJSON       `json:"tilt"`
@@ -454,6 +457,15 @@ func kongPlanParseEntries(raw []kongPlanEntryJSON, field string, fallback bool) 
 		}
 		if fallback && (!e.Active || e.Imminent || e.Paused) {
 			return nil, kongPlanInvalid(f, "兜底条目的 active 必须为 true、imminent 与 paused 必须为 false")
+		}
+		if r.PausedBy != nil {
+			if *r.PausedBy != KongPlanPausedByRule {
+				return nil, kongPlanInvalid(f+".paused_by", "paused_by 只能是 rule")
+			}
+			if !e.Paused {
+				return nil, kongPlanInvalid(f+".paused_by", "paused_by 只随 paused 为真出现")
+			}
+			e.PausedBy = *r.PausedBy
 		}
 		if r.Grace != nil {
 			if fallback {

@@ -331,6 +331,9 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		}
 	}
 	adminHandlers.KongDowngradeGuard = admin.NewKongDowngradeGuardHandler(kongDowngradeGuard)
+	// [kong] 其他用途共用的放行额度（工作区 DESIGN-work-reserve.md 第 3.1 节）：没有设置时不生效。
+	service.NewKongDispatchBudget(repository.NewKongDispatchBudgetRepository(db)).Start(context.Background())
+	adminHandlers.KongDispatchBudget = admin.NewKongDispatchBudgetHandler()
 	// [kong] 指纹巡测（DESIGN-openai-fingerprint-monitor.md）：配置不合法或指纹测试不可用时不启动，状态端点返回 enabled: false；
 	// 测试记录的导出照常可用。目标不能在现行指纹库上测时，那个目标的时隙跳过。
 	kongFingerprintMonitorRepository := repository.NewKongFingerprintMonitorRepository(db)
@@ -826,6 +829,10 @@ func provideAppLifecycle(
 		}},
 		{"KongFingerprintMonitor", func() error {
 			service.StopKongFingerprintMonitor()
+			return nil
+		}},
+		{"KongDispatchBudget", func() error {
+			service.StopKongDispatchBudget()
 			return nil
 		}},
 	}

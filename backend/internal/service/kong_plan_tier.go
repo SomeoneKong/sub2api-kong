@@ -399,10 +399,12 @@ type KongPlanAccountView struct {
 // layer 定层不是第一层或 credits 层、held 计划暂停或热度暂停、standby 备用档、sessions_unknown 有会话上限而计数读不到、
 // sessions_full 会话已满、busy 并发已满或负载读不到；网关用的不是快照时为 fallback 或 legacy（兜底与现状调度不带优先）。
 // 会话数与负载取这一项的实时占用，与选号读的同一份读数，负载率的分母与选号相同（负载因子或生效并发上限）；JudgedAt 是判断时刻。
+// PausedBy 是所用快照条目暂停的来由（rule 为计划规则，kong_plan_rule_pause.go），没有时不写出；热度暂停看 hot。
 type KongPlanRoutingView struct {
 	FirstUntil    *time.Time `json:"first_until"`
 	FirstInEffect bool       `json:"first_in_effect"`
 	FirstReason   string     `json:"first_reason,omitempty"`
+	PausedBy      string     `json:"paused_by,omitempty"`
 	JudgedAt      time.Time  `json:"judged_at"`
 }
 
@@ -413,6 +415,7 @@ func kongPlanRouting(res kongPlanTierResult, v *KongPlanAccountView, account *Ac
 		r.FirstReason = res.Input
 		return r
 	}
+	r.PausedBy = res.Entry.PausedBy
 	if res.Entry.FirstUntil == nil {
 		return r
 	}

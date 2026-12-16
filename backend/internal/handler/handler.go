@@ -47,6 +47,7 @@ type AdminHandlers struct {
 	KongPlan               *admin.KongPlanHandler        // [kong] 账号选择与 credits
 
 	KongDowngradeGuard *admin.KongDowngradeGuardHandler // [kong] 降档哨兵
+	KongDispatchBudget *admin.KongDispatchBudgetHandler // [kong] 其他用途共用的放行额度
 }
 
 // Handlers contains all HTTP handlers

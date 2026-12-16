@@ -17,8 +17,9 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// kongReadPastUsageLimitEvent 读下一帧；want 时这一帧必须是“用量已用完”的错误事件（key 的 5 小时限额），再读一帧返回它的错误。
-func kongReadPastUsageLimitEvent(t *testing.T, ctx context.Context, conn *coderws.Conn, want bool) error {
+// kongReadPastUsageLimitEvent 读下一帧；want 时这一帧必须是“用量已用完”的错误事件（window 为它的窗口分钟数，0 表示不该带），
+// 再读一帧返回它的错误。
+func kongReadPastUsageLimitEvent(t *testing.T, ctx context.Context, conn *coderws.Conn, want bool, window int) error {
 	t.Helper()
 	_, frame, err := conn.Read(ctx)
 	if !want {
@@ -29,7 +30,11 @@ func kongReadPastUsageLimitEvent(t *testing.T, ctx context.Context, conn *coderw
 	require.EqualValues(t, http.StatusTooManyRequests, gjson.GetBytes(frame, "status").Int())
 	require.Equal(t, service.KongUsageLimitType, gjson.GetBytes(frame, "error.type").String())
 	require.Equal(t, service.KongUsageLimitCode, gjson.GetBytes(frame, "error.code").String())
-	require.EqualValues(t, 300, gjson.GetBytes(frame, "error.limit_window_minutes").Int())
+	if window > 0 {
+		require.EqualValues(t, window, gjson.GetBytes(frame, "error.limit_window_minutes").Int())
+	} else {
+		require.False(t, gjson.GetBytes(frame, "error.limit_window_minutes").Exists())
+	}
 	_, _, err = conn.Read(ctx)
 	return err
 }
@@ -41,7 +46,7 @@ func TestKongResponsesWebSocketConnectTimeUsageLimit(t *testing.T) {
 			runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
 				firstPayload: `{"type":"response.create","model":"gpt-5.1"}`,
 				ingressMode:  mode, simpleModeRejectAtRead: 1, firstFrameCloseExpected: true, closeReason: "billing check failed",
-				kongUsageLimitEvent: true,
+				kongUsageLimitEvent: true, kongUsageLimitWindow: 300,
 			})
 		})
 	}
