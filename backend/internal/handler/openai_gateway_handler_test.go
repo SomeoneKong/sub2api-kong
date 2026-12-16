@@ -1990,6 +1990,7 @@ type openAIResponsesWSUsageLogCase struct {
 	// midFrameCloseExpected：midPayload 被拒（连接被 1008 关闭），帧不到达上游。
 	midFrameCloseExpected bool
 	kongUsageLimitEvent   bool // [kong] 关闭前先收到“用量已用完”的错误事件
+	kongUsageLimitWindow  int  // [kong] 事件里的窗口分钟数，0 表示不该有
 }
 
 type openAIResponsesWSUsageLogResult struct {
@@ -3232,7 +3233,7 @@ func runOpenAIResponsesWebSocketUsageLogCase(t *testing.T, tc openAIResponsesWSU
 	}
 	if tc.firstFrameCloseExpected {
 		readCtx, cancelRead := context.WithTimeout(context.Background(), 3*time.Second)
-		readErr := kongReadPastUsageLimitEvent(t, readCtx, clientConn, tc.kongUsageLimitEvent) // [kong]
+		readErr := kongReadPastUsageLimitEvent(t, readCtx, clientConn, tc.kongUsageLimitEvent, tc.kongUsageLimitWindow) // [kong]
 		cancelRead()
 		require.Error(t, readErr, "first frame should have been rejected with a close")
 		var closeErr coderws.CloseError
@@ -3289,7 +3290,7 @@ func runOpenAIResponsesWebSocketUsageLogCase(t *testing.T, tc openAIResponsesWSU
 		require.NoError(t, err)
 		if tc.secondTurnCloseExpected {
 			readCtx, cancelRead := context.WithTimeout(context.Background(), 3*time.Second)
-			readErr := kongReadPastUsageLimitEvent(t, readCtx, clientConn, tc.kongUsageLimitEvent) // [kong]
+			readErr := kongReadPastUsageLimitEvent(t, readCtx, clientConn, tc.kongUsageLimitEvent, tc.kongUsageLimitWindow) // [kong]
 			cancelRead()
 			require.Error(t, readErr, "second turn should have been rejected with a close")
 			var closeErr coderws.CloseError
@@ -3443,7 +3444,7 @@ func TestOpenAIResponsesWebSocketSimpleModeRechecksKeyWindows(t *testing.T) {
 			runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
 				firstPayload: `{"type":"response.create","model":"gpt-5.1"}`,
 				ingressMode:  mode, simpleModeRejectAtRead: 2, firstFrameCloseExpected: true, closeReason: "billing check failed",
-				kongUsageLimitEvent: true,
+				kongUsageLimitEvent: true, kongUsageLimitWindow: 300,
 			})
 		})
 		t.Run(mode+"/followup-turn", func(t *testing.T) {
@@ -3451,7 +3452,7 @@ func TestOpenAIResponsesWebSocketSimpleModeRechecksKeyWindows(t *testing.T) {
 				firstPayload:  `{"type":"response.create","model":"gpt-5.1"}`,
 				secondPayload: `{"type":"response.create","model":"gpt-5.1"}`,
 				ingressMode:   mode, simpleModeRejectAtRead: 3, secondTurnCloseExpected: true, closeReason: "billing check failed",
-				kongUsageLimitEvent: true,
+				kongUsageLimitEvent: true, kongUsageLimitWindow: 300,
 			})
 		})
 	}

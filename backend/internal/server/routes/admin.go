@@ -92,6 +92,7 @@ func RegisterAdminRoutes(
 		// 账号计划执行端用到的端点（本 fork 定制）
 		registerKongPlanRoutes(admin, h)
 		registerKongDowngradeGuardRoutes(admin, h) // [kong] 降档哨兵
+		registerKongDispatchBudgetRoutes(admin, h) // [kong] 其他用途共用的放行额度
 
 		// 系统管理
 		registerSystemRoutes(admin, h)
