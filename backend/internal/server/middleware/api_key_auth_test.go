@@ -1545,10 +1545,10 @@ func TestAPIKeyAuthOpenAIQuotaErrorFormat(t *testing.T) {
 		} `json:"error"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
-	require.Equal(t, "API key 额度已用完", response.Error.Message)
-	require.Equal(t, "insufficient_quota", response.Error.Type)
+	require.Equal(t, "api key 额度已用完", response.Error.Message)
+	require.Equal(t, "usage_limit_reached", response.Error.Type) // [kong] Codex 认得的用量已用完
 	require.Nil(t, response.Error.Param)
-	require.Equal(t, "insufficient_quota", response.Error.Code)
+	require.Equal(t, "USAGE_LIMIT_EXCEEDED", response.Error.Code)
 }
 
 func TestAPIKeyAuthQuotaErrorKeepsLegacyFormatOutsideResponses(t *testing.T) {
