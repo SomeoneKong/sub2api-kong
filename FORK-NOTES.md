@@ -41,6 +41,7 @@
 - **指纹巡测**（按固定节奏给每个 OpenAI OAuth 账号跑指纹测试、留存原文，异常时加密采样与扩散检查，只记录不处置，设计见
   `DESIGN-openai-fingerprint-monitor.md`）
 - **额度用尽时 Codex 认得的回包**（Responses 端点上额度类的拒绝回 `usage_limit_reached`，见下文挂点一节）
+- **给受保护方留额度**（计划规则暂停的账号只作兜底；其他用途共用的放行额度，设计见工作区 `DESIGN-work-reserve.md`，见下文挂点一节）
 - **fork 自身必须适配的部分**（版本检查、发布标识）
 
 另有几个可提给上游的修复，排在定制清单最前面（见下文挂点一节开头标题带“可提给上游”的几小节），上游合并后在 rebase 时丢掉。
@@ -630,6 +631,35 @@ Responses 端点（`/v1/responses` 及其子路径，HTTP 与长连接）上，k
   改了这几类错误的定义（`ErrAPIKeyQuotaExhausted`、`ErrAPIKeyRateLimit*`、`ErrUserPlatform*QuotaExhausted`、订阅的
   `Err*LimitExceeded`）时看分类还认不认得；运维错误日志改了按 `code` 归类的规则时看 `USAGE_LIMIT_EXCEEDED` 还落在业务限制；上游
   自己改用 `usage_limit_reached` 时去掉这一定制。
+
+### 给受保护方留额度
+
+设计见工作区 `DESIGN-work-reserve.md`（第 3.1、3.5 节）。两件事：
+
+**计划规则暂停的账号只作兜底**（`service/kong_plan_rule_pause.go`）。快照条目多一个 `paused_by`（只许 `rule`、只随 `paused` 为真，
+省略时指纹不变；`kong_plan_contract.go` 的解析与校验）。两轮排序本来就把暂停的条目排进计划暂停段，次序不改；补上已绑定的会话：
+- `kongPlanReuseSticky`（`kong_plan_binding.go`）开头：账号被计划规则暂停、而分组里有正常账号能接（同组 OpenAI OAuth、可服务、定层为
+  第一层或 credits 层、条目不暂停、会话与并发有余量；不看模型）时不复用，按入层换号同一套记下旧账号，最终准入后条件替换绑定。
+- 长连接每轮请求前的钩子（`openai_gateway_handler.go` 的 `BeforeRequest`，persistent 复核之后一个短守卫）：非首轮、所用快照条目被计划
+  规则暂停、输入里没有 `*_output` 项、有正常账号能接时以“请重连”关闭（先看条目，绝大多数轮次不读账号、不看输入）。
+- “有正常账号能接”与选号同一口径看负载：启用批量负载时要求在途加排队除以负载因子不到 100%，关闭时只看并发上限。
+- 账号视图的 `routing.paused_by` 给出所用快照条目暂停的来由（额度页据此区分计划规则与热度暂停）。
+- **部署顺序**：网关先于边车。旧网关不认 `paused_by`，带它的发布会被拒。
+
+**其他用途共用的放行额度**（`service/kong_dispatch_budget.go`，表 `migrations/914_kong_dispatch_budget.sql`，仓储
+`repository/kong_dispatch_budget_repo.go`，管理端点 `GET` / `PUT /api/v1/admin/kong/dispatch-budget`）。主会话整体替换一份设置（状态
+allow / pause / off、美元额度、起算时刻、预计下次评估时刻、评估时刻、豁免的 key）；评估时刻不比当前的新时 409（同一轮改设暂停可以
+盖过放行，完全相同的重发按成功；金额取到 6 位小数、时刻取到微秒，与库里一致）。设置与累计在同一个原子快照里；发布只在短锁里换快照，累计查询
+另一把锁串行、不挡发布（写回前设置换过就丢掉）；设置只往新的方向换（迟到的旧设置、读到的空结果不覆盖）。后台每 20 秒按编号
+增量累加 `usage_logs.total_cost`，每 5 分钟再整段重算、与增量结果取大（同一份设置下只增不减，明细被清理也不回落；进程重启后按
+剩下的明细重算）。金额按百万分之一美元比较，额度为 0 的放行一律拒绝；恢复时刻往后取整到秒。拒绝的错误
+（`ErrKongDispatchExhausted` / `ErrKongDispatchPaused`）带 `window_resets_at`（预计下次评估，已过去时取此刻加 30 分钟），由上一节的
+回包写成 `usage_limit_reached`。碰上游的点：
+- `billing_cache_service.go` 的 `CheckBillingEligibility` 第一行：HTTP 各端点与长连接建立时都经它。
+- `openai_gateway_handler.go` 长连接每轮请求前的钩子（persistent 复核与计划规则暂停的复核之前一个短守卫，额度用完时先回额度事件，
+  不让它们抢先以“请重连”关闭）：标准模式下后续轮次不再经过计费检查，这里单独查。
+- 装配（`wire_gen.go`）：建组件并 `Start`、管理端点、退出时 `StopKongDispatchBudget`；`handler.go` 一个字段；`routes/admin.go` 一行注册。
+- **rebase 时复核**：`CheckBillingEligibility` 仍是各生成端点与长连接建连的必经检查；长连接后续轮次的钩子位置没变。
 
 ## 本地验证的已知差异
 
