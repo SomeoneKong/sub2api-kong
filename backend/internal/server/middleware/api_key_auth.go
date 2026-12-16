@@ -268,6 +268,9 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 						code = "USAGE_LIMIT_EXCEEDED"
 						status = 429
 					}
+					if kongAbortWithUsageLimitForResponses(c, validateErr) { // [kong] Codex 认得的用量已用完
+						return
+					}
 					AbortWithError(c, status, code, validateErr.Error())
 					return
 				}
@@ -320,6 +323,9 @@ func hasAPIKeyCredentialInput(c *gin.Context) bool {
 
 func abortWithAPIKeyQuotaError(c *gin.Context) {
 	const message = "API key 额度已用完"
+	if kongAbortWithUsageLimitForResponses(c, service.ErrAPIKeyQuotaExhausted) { // [kong] Codex 认得的用量已用完
+		return
+	}
 	if isOpenAICompatibleAPIKeyRequest(c) {
 		abortWithOpenAIQuotaError(c, http.StatusTooManyRequests, message)
 		return
