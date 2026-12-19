@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -376,6 +377,98 @@ func TestKongFPMClassify(t *testing.T) {
 	ev := kongFPMClassify(bank, completed(KongFingerprintVerdictMismatch, "gpt-6-luna", valid(0.3)))
 	require.Contains(t, ev.Signals, "luna")
 	require.Contains(t, ev.Signals, "novelty")
+
+	// 多个未发布类之间难分导致判不准：各有效份都落在未发布类内且未发布类总概率达阈值时，归为疑似新模型。
+	unrelPart := func(attr string, novelty float64, s1201, s1217, s62 float64) KongFingerprintRunPart {
+		scores := make(map[string]float64, len(bank.Models)+2)
+		for _, m := range bank.Models {
+			scores[m] = s62
+		}
+		scores["sol-1201"], scores["sol-1217"], scores["gpt-6.2-sol"] = s1201, s1217, s62
+		return KongFingerprintRunPart{Valid: true, Novelty: &novelty, Attribution: attr, Scores: scores}
+	}
+	unrel := func(parts ...KongFingerprintRunPart) KongFPMTestFacts {
+		f := completed(KongFingerprintVerdictInconclusive, "", parts...)
+		f.Unreleased = []string{"sol-1201", "sol-1217"}
+		f.LibraryDigest = bank.Digest()
+		f.Beta1, f.Tau = bank.beta1, bank.tau
+		return f
+	}
+	// 两份偏 sol-1217、一份偏 sol-1201、夹杂一份无效份，与目标模型分差悬殊 → 疑似新模型，信号带两个未发布类。
+	ev = kongFPMClassify(bank, unrel(
+		unrelPart("sol-1217", 0.01, -95, -94, -130),
+		KongFingerprintRunPart{Valid: false},
+		unrelPart("sol-1201", 0.01, -93, -94, -130),
+		unrelPart("sol-1217", 0.02, -96, -95, -131),
+	))
+	require.Equal(t, KongFPMCategorySuspectNew, ev.Category)
+	require.Contains(t, ev.Signals, "fingerprint:sol-1201|sol-1217")
+	require.Empty(t, ev.FingerprintDecided)
+
+	// 有效份中有一份偏向已知模型 → 仍归为判不准。
+	ev = kongFPMClassify(bank, unrel(
+		unrelPart("sol-1217", 0.01, -95, -94, -130),
+		unrelPart("gpt-6.2-sol", 0.01, -95, -94, -93),
+	))
+	require.Equal(t, KongFPMCategorySuspectUnsure, ev.Category)
+	require.NotContains(t, ev.Signals, "fingerprint:sol-1201|sol-1217")
+
+	// 各有效份虽都略偏向未发布类，但累计总概率未达阈值 → 仍归为判不准。
+	ev = kongFPMClassify(bank, unrel(
+		unrelPart("sol-1217", 0.01, -95.0, -94.9, -95.2),
+		unrelPart("sol-1201", 0.01, -94.9, -95.0, -95.2),
+	))
+	require.Equal(t, KongFPMCategorySuspectUnsure, ev.Category)
+
+	// 缺少得分时不做外推 → 仍归为判不准。
+	ev = kongFPMClassify(bank, unrel(
+		KongFingerprintRunPart{Valid: true, Novelty: kongFPMPtr(0.01), Attribution: "sol-1217"},
+		KongFingerprintRunPart{Valid: true, Novelty: kongFPMPtr(0.01), Attribution: "sol-1201"},
+	))
+	require.Equal(t, KongFPMCategorySuspectUnsure, ev.Category)
+
+	// 得分表仅含未发布类或同库缺模型键 → 仍归为判不准。
+	onlyUnrel := KongFingerprintRunPart{
+		Valid: true, Novelty: kongFPMPtr(0.01), Attribution: "sol-1217",
+		Scores: map[string]float64{"sol-1201": -95, "sol-1217": -94},
+	}
+	require.Equal(t, KongFPMCategorySuspectUnsure, kongFPMClassify(bank, unrel(onlyUnrel)).Category)
+	partial := KongFingerprintRunPart{
+		Valid: true, Novelty: kongFPMPtr(0.01), Attribution: "sol-1217",
+		Scores: map[string]float64{"sol-1201": -95, "sol-1217": -94, "gpt-6.2-sol": -130},
+	}
+	require.Equal(t, KongFPMCategorySuspectUnsure, kongFPMClassify(bank, unrel(partial)).Category)
+
+	// 跨库补归类：使用开测记录的 beta1/tau（即使与现行库不同）；若跨库且旧记录无参数则保守归为判不准。
+	crossPart := func(attr string) KongFingerprintRunPart {
+		scores := map[string]float64{"sol-1201": -200, "sol-1217": -200, "gpt-6.2-sol": -202}
+		for i := 0; i < 10; i++ {
+			scores[fmt.Sprintf("m%d", i)] = -202
+		}
+		return KongFingerprintRunPart{Valid: true, Novelty: kongFPMPtr(0.01), Attribution: attr, Scores: scores}
+	}
+	crossLow := unrel(crossPart("sol-1217"), crossPart("sol-1201"))
+	crossLow.LibraryDigest, crossLow.Beta1, crossLow.Tau = "other-digest", 1.0, 0.95
+	// beta1=1.0 时累计 -400 vs 11 个 -404：合并概率 2/(2+11*e^-4) ≈ 0.908 < 0.95 → 判不准。
+	require.Equal(t, KongFPMCategorySuspectUnsure, kongFPMClassify(bank, crossLow).Category)
+	crossHigh := crossLow
+	crossHigh.Beta1 = 2.0
+	// beta1=2.0 时合并概率 2/(2+11*e^-8) ≈ 0.998 >= 0.95 → 疑似新模型。
+	ev = kongFPMClassify(bank, crossHigh)
+	require.Equal(t, KongFPMCategorySuspectNew, ev.Category)
+	require.Contains(t, ev.Signals, "fingerprint:sol-1201|sol-1217")
+	crossMissingParams := crossHigh
+	crossMissingParams.Beta1, crossMissingParams.Tau = 0, 0
+	require.Equal(t, KongFPMCategorySuspectUnsure, kongFPMClassify(bank, crossMissingParams).Category)
+
+	// novelty 同时超线时两个信号一并记入依据。
+	ev = kongFPMClassify(bank, unrel(
+		unrelPart("sol-1217", 0.15, -95, -94, -130),
+		unrelPart("sol-1201", 0.14, -93, -94, -130),
+	))
+	require.Equal(t, KongFPMCategorySuspectNew, ev.Category)
+	require.Contains(t, ev.Signals, "novelty")
+	require.Contains(t, ev.Signals, "fingerprint:sol-1201|sol-1217")
 }
 
 // ---- 测前准入 ----
