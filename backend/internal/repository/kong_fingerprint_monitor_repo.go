@@ -143,10 +143,12 @@ func (r *KongFingerprintMonitorRepository) UnclassifiedMonitorTests(ctx context.
 		var c struct {
 			Slots     []string `json:"slots"`
 			Threshold *float64 `json:"novelty_threshold"`
-			// Library 是开测时的库版本；升级前的旧记录没有未发布类名单，按空。
+			// Library 是开测时的库版本；升级前的旧记录没有未发布类名单与第一层参数，按零值。
 			Library struct {
 				Digest     string   `json:"digest"`
 				Unreleased []string `json:"unreleased"`
+				Beta1      float64  `json:"beta1"`
+				Tau        float64  `json:"tau"`
 			} `json:"library"`
 		}
 		if len(rawContext) > 0 {
@@ -157,6 +159,7 @@ func (r *KongFingerprintMonitorRepository) UnclassifiedMonitorTests(ctx context.
 			t.Facts.Threshold = *c.Threshold
 		}
 		t.Facts.LibraryDigest, t.Facts.Unreleased = c.Library.Digest, c.Library.Unreleased
+		t.Facts.Beta1, t.Facts.Tau = c.Library.Beta1, c.Library.Tau
 		index[t.Facts.TestID] = len(out)
 		out = append(out, t)
 	}
@@ -174,7 +177,7 @@ func (r *KongFingerprintMonitorRepository) UnclassifiedMonitorTests(ctx context.
 		ids = append(ids, t.Facts.TestID)
 	}
 	parts, err := r.db.QueryContext(ctx,
-		`SELECT verification_id, reported_model, counted_in_average, novelty
+		`SELECT verification_id, reported_model, counted_in_average, novelty, part_attribution, scores
 		   FROM kong_fingerprint_probes
 		  WHERE verification_id = ANY($1::uuid[])
 		  ORDER BY verification_id, part_index`, pq.Array(ids))
@@ -184,16 +187,35 @@ func (r *KongFingerprintMonitorRepository) UnclassifiedMonitorTests(ctx context.
 	defer func() { _ = parts.Close() }()
 	for parts.Next() {
 		var id string
-		var reported sql.NullString
+		var reported, attribution sql.NullString
 		var p service.KongFingerprintRunPart
 		var novelty sql.NullFloat64
-		if err := parts.Scan(&id, &reported, &p.Valid, &novelty); err != nil {
+		var rawScores []byte
+		if err := parts.Scan(&id, &reported, &p.Valid, &novelty, &attribution, &rawScores); err != nil {
 			return nil, fmt.Errorf("scan unclassified monitor part: %w", err)
 		}
 		p.ReportedModel = reported.String
+		p.Attribution = attribution.String
 		if novelty.Valid {
 			v := novelty.Float64
 			p.Novelty = &v
+		}
+		if p.Valid && len(rawScores) > 0 {
+			var rawMap map[string]*float64
+			if err := json.Unmarshal(rawScores, &rawMap); err == nil && len(rawMap) > 0 {
+				scores := make(map[string]float64, len(rawMap))
+				ok := true
+				for k, v := range rawMap {
+					if v == nil {
+						ok = false
+						break
+					}
+					scores[k] = *v
+				}
+				if ok {
+					p.Scores = scores
+				}
+			}
 		}
 		if i, ok := index[id]; ok {
 			out[i].Facts.Parts = append(out[i].Facts.Parts, p)

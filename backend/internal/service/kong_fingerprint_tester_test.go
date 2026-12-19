@@ -646,8 +646,29 @@ func TestKongFingerprintSummaryMatchesStored(t *testing.T) {
 			for i, part := range sum.Parts {
 				p := store.probes[i]
 				same := (part.Novelty == nil) == (p.Novelty == nil) && (part.Novelty == nil || *part.Novelty == *p.Novelty)
-				if part.ReportedModel != p.ReportedModel || part.Valid != p.CountedInAverage || !same {
-					t.Fatalf("第 %d 份：摘要 %+v，库 reported=%q valid=%v novelty=%v", i+1, part, p.ReportedModel, p.CountedInAverage, p.Novelty)
+				wantAttr := ""
+				if p.PartAttribution != nil {
+					wantAttr = *p.PartAttribution
+				}
+				if part.ReportedModel != p.ReportedModel || part.Valid != p.CountedInAverage || !same || part.Attribution != wantAttr {
+					t.Fatalf("第 %d 份：摘要 %+v，库 reported=%q valid=%v novelty=%v attr=%q", i+1, part, p.ReportedModel, p.CountedInAverage, p.Novelty, wantAttr)
+				}
+				if part.Valid {
+					if len(part.Scores) == 0 || len(part.Scores) != len(p.Scores) {
+						t.Fatalf("第 %d 份有效份得分表长度不符：摘要 %d，库 %d", i+1, len(part.Scores), len(p.Scores))
+					}
+					for m, v := range p.Scores {
+						if part.Scores[m] != v {
+							t.Fatalf("第 %d 份模型 %s 得分不符：摘要 %v，库 %v", i+1, m, part.Scores[m], v)
+						}
+					}
+					part.Scores["__mutate__"] = 1
+					if _, leaked := p.Scores["__mutate__"]; leaked {
+						t.Fatalf("第 %d 份摘要 Scores 与落库探针共享 map", i+1)
+					}
+					delete(part.Scores, "__mutate__")
+				} else if part.Scores != nil {
+					t.Fatalf("第 %d 份无效份 Scores 应为空，实际 %v", i+1, part.Scores)
 				}
 			}
 		})

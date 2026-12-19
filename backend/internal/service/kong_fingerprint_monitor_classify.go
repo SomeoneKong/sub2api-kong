@@ -1,6 +1,7 @@
 package service
 
 import (
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -39,6 +40,9 @@ type KongFPMTestFacts struct {
 	Unreleased []string
 	// LibraryDigest 是这次测试所用指纹库的摘要。
 	LibraryDigest string
+	// Beta1 与 Tau 是这次测试所用指纹库的第一层温度与阈值（重启补归类时取自 context.library，旧记录为 0）。
+	Beta1 float64
+	Tau   float64
 }
 
 // KongFPMEvidence 是一次测试的归类与依据。
@@ -101,6 +105,13 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 		ev.Signals = append(ev.Signals, "luna")
 	}
 	unreleasedDecided := f.FingerprintDecided != "" && slices.Contains(f.Unreleased, f.FingerprintDecided)
+	unreleasedParts := ""
+	if f.Execution == KongFingerprintExecCompleted && !unreleasedDecided && f.Verdict == KongFingerprintVerdictInconclusive {
+		unreleasedParts = kongFPMUnreleasedParts(bank, f)
+		if unreleasedParts != "" {
+			ev.Signals = append(ev.Signals, "fingerprint:"+unreleasedParts)
+		}
+	}
 	if len(valid) > 0 {
 		median := kongFPMMedian(valid)
 		ev.Novelty = &median
@@ -135,12 +146,134 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 		ev.Category = KongFPMCategorySuspectNew
 	case f.Verdict == KongFingerprintVerdictMismatch && f.FingerprintDecided != "":
 		ev.Category, ev.SwitchedTo = KongFPMCategorySuspectSwitch, kongFPMSwitchTarget(bank, f.Target, f.FingerprintDecided)
+	case f.Verdict == KongFingerprintVerdictInconclusive && unreleasedParts != "":
+		// 各有效份全部落在未发布类里且未发布类合并概率达阈值（只是在多个未发布类之间难分），归为疑似新模型。
+		ev.Category = KongFPMCategorySuspectNew
 	case f.Verdict == KongFingerprintVerdictInconclusive:
 		ev.Category = KongFPMCategorySuspectUnsure
 	default:
 		ev.Category = KongFPMCategoryNormal
 	}
 	return ev
+}
+
+// kongFPMUnreleasedParts 检查判不准的测试是否所有有效份都落在未发布类内，且累计得分下未发布类总概率达到第一层阈值。
+// 满足时按 f.Unreleased 顺序返回命中的未发布类（多个以 "|" 连接）；不满足、缺少得分或跨库缺参数时返回空串。
+func kongFPMUnreleasedParts(bank *KongFingerprintBank, f KongFPMTestFacts) string {
+	if len(f.Unreleased) == 0 {
+		return ""
+	}
+	unreleased := make(map[string]struct{}, len(f.Unreleased))
+	for _, m := range f.Unreleased {
+		if m != "" {
+			unreleased[m] = struct{}{}
+		}
+	}
+	if len(unreleased) == 0 {
+		return ""
+	}
+	sameBank := bank != nil && (f.LibraryDigest == "" || f.LibraryDigest == bank.Digest())
+	beta1, tau := f.Beta1, f.Tau
+	if beta1 <= 0 || tau <= 0 {
+		if !sameBank {
+			return ""
+		}
+		if beta1 <= 0 {
+			beta1 = bank.beta1
+		}
+		if tau <= 0 {
+			tau = bank.tau
+		}
+	}
+	if beta1 <= 0 || tau <= 0 || math.IsNaN(beta1) || math.IsInf(beta1, 0) || math.IsNaN(tau) || math.IsInf(tau, 0) {
+		return ""
+	}
+	var cum map[string]float64
+	seen := make(map[string]struct{}, len(unreleased))
+	validCount := 0
+	for _, p := range f.Parts {
+		if !p.Valid {
+			continue
+		}
+		validCount++
+		if _, ok := unreleased[p.Attribution]; !ok || len(p.Scores) == 0 {
+			return ""
+		}
+		if _, ok := p.Scores[p.Attribution]; !ok {
+			return ""
+		}
+		if cum == nil {
+			cum = make(map[string]float64, len(p.Scores))
+			for m, v := range p.Scores {
+				if math.IsNaN(v) || math.IsInf(v, 0) {
+					return ""
+				}
+				cum[m] = v
+			}
+		} else {
+			if len(p.Scores) != len(cum) {
+				return ""
+			}
+			for m, v := range p.Scores {
+				if _, exists := cum[m]; !exists || math.IsNaN(v) || math.IsInf(v, 0) {
+					return ""
+				}
+				cum[m] += v
+			}
+		}
+		seen[p.Attribution] = struct{}{}
+	}
+	if validCount == 0 || len(cum) == 0 {
+		return ""
+	}
+	// 得分表必须包含目标模型（已知模型），避免只有未发布类的残缺得分表恒得概率 1。
+	if f.Target == "" {
+		return ""
+	}
+	if _, ok := cum[f.Target]; !ok {
+		return ""
+	}
+	if _, targetUnreleased := unreleased[f.Target]; targetUnreleased {
+		return ""
+	}
+	if sameBank {
+		for _, m := range bank.Models {
+			if _, ok := cum[m]; !ok {
+				return ""
+			}
+		}
+	}
+	keys := make([]string, 0, len(cum))
+	top := math.Inf(-1)
+	for m, v := range cum {
+		keys = append(keys, m)
+		if v > top {
+			top = v
+		}
+	}
+	sort.Strings(keys)
+	var total, unreleasedWeight float64
+	for _, m := range keys {
+		w := math.Exp(beta1 * (cum[m] - top))
+		total += w
+		if _, ok := unreleased[m]; ok {
+			unreleasedWeight += w
+		}
+	}
+	if total <= 0 || math.IsNaN(total) || !(unreleasedWeight/total >= tau) {
+		return ""
+	}
+	hit := make([]string, 0, len(seen))
+	added := make(map[string]struct{}, len(seen))
+	for _, m := range f.Unreleased {
+		if _, ok := seen[m]; ok {
+			if _, dup := added[m]; !dup {
+				added[m] = struct{}{}
+				hit = append(hit, m)
+			}
+		}
+	}
+	return strings.Join(hit, "|")
 }
 
 func kongFPMAnyValid(parts []KongFingerprintRunPart) bool {
