@@ -277,6 +277,9 @@ type KongFingerprintRunPart struct {
 	// Valid 表示这一份计入了归因（拆出的题够数）。
 	Valid   bool
 	Novelty *float64
+	// Attribution 是这一份回答在第一层最像的类，Scores 是这一份对各模型的得分（有效份非空）。
+	Attribution string
+	Scores      map[string]float64
 	// TextFirstMs 是收到第一段正文的时刻、LatencyMs 是整份的耗时，都从发出请求算起；没收到正文时 TextFirstMs 为空。
 	TextFirstMs *int
 	LatencyMs   int
@@ -455,8 +458,20 @@ func (r *KongFingerprintRun) Execute(ctx context.Context, emit func(KongFingerpr
 			probe.CumProbability = kongFingerprintDecidingProbability(st.decision)
 		}
 		st.notePersist(t.persist(func(pctx context.Context) error { return t.store.InsertFingerprintProbe(pctx, probe) }))
+		var attribution string
+		if probe.PartAttribution != nil {
+			attribution = *probe.PartAttribution
+		}
+		var scores map[string]float64
+		if probe.CountedInAverage && len(probe.Scores) > 0 {
+			scores = make(map[string]float64, len(probe.Scores))
+			for k, v := range probe.Scores {
+				scores[k] = v
+			}
+		}
 		r.summary.Parts = append(r.summary.Parts, KongFingerprintRunPart{
 			ReportedModel: probe.ReportedModel, Valid: probe.CountedInAverage, Novelty: probe.Novelty,
+			Attribution: attribution, Scores: scores,
 			TextFirstMs: part.TextFirstMs, LatencyMs: part.LatencyMs})
 		part.SectionCount, part.Valid = probe.DigitCount, probe.CountedInAverage
 		if probe.InvalidReason != nil {

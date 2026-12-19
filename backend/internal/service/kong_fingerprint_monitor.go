@@ -663,6 +663,7 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 		FingerprintDecided: sum.FingerprintDecided, Parts: sum.Parts, Threshold: m.cfg.Novelty,
 		Execution: r.Execution, Verdict: r.Verdict, EndReason: r.EndReason,
 		Unreleased: bank.Unreleased(), LibraryDigest: bank.Digest(),
+		Beta1: bank.beta1, Tau: bank.tau,
 	}
 	ev := kongFPMClassify(bank, facts)
 	m.mu.Lock()
@@ -722,11 +723,13 @@ func (m *KongFingerprintMonitor) testContextLocked(snap KongFPMSnapshot, due kon
 			kinds = append(kinds, "observe")
 		}
 	}
+	lib := bank.Version()
+	lib["beta1"], lib["tau"] = bank.beta1, bank.tau
 	c := map[string]any{
 		"quota":             snap,
 		"slots":             kinds,
 		"novelty_threshold": m.cfg.Novelty,
-		"library":           bank.Version(),
+		"library":           lib,
 	}
 	if due.base && slot != nil {
 		c["slot_id"], c["slot_planned_at"] = slot.ID, slot.PlannedAt
