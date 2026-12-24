@@ -134,6 +134,17 @@
             </li>
           </ul>
         </div>
+        <div v-if="result.family_ranking?.length" class="text-xs">
+          <div class="mb-1 text-gray-500 dark:text-gray-400">
+            家族内参考排名<span v-if="result.family_note">（{{ result.family_note }}）</span>
+          </div>
+          <ul class="space-y-0.5 text-gray-700 dark:text-gray-300">
+            <li v-for="c in result.family_ranking" :key="c.model" class="flex justify-between gap-4">
+              <span class="truncate">{{ c.display_name || c.model }}</span>
+              <span class="font-mono">{{ formatProbability(c.probability) }}</span>
+            </li>
+          </ul>
+        </div>
         <p
           v-if="result.persist_error"
           class="rounded bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
