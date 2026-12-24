@@ -437,6 +437,21 @@ func kongExtractReportedModel(event map[string]any) string {
 	if model == "" || len(model) > upstreamResponseModelMaxLength {
 		return ""
 	}
+	// PostgreSQL JSONB 不允许 NUL 字节：转义为字面 \u0000 保留非空冲突事实，避免终止事件异常值被静默吞掉。
+	if strings.ContainsRune(model, 0) {
+		model = strings.ReplaceAll(model, "\x00", `\u0000`)
+		if len(model) > upstreamResponseModelMaxLength {
+			// 按 UTF-8 字符边界截断到上限
+			cut := 0
+			for i := range model {
+				if i > upstreamResponseModelMaxLength {
+					break
+				}
+				cut = i
+			}
+			model = model[:cut]
+		}
+	}
 	return model
 }
 

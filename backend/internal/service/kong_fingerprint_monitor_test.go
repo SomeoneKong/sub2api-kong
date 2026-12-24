@@ -66,6 +66,14 @@ func (r *kongFPMFakeRun) Bank() *KongFingerprintBank { return r.tester.bank }
 
 func (r *kongFPMFakeRun) ID() string                         { return r.id }
 func (r *kongFPMFakeRun) SetContext(c map[string]any)        { r.context = c }
+func (r *kongFPMFakeRun) BuildInitialRecord(startedAt time.Time) *KongFingerprintTestRecord {
+	return &KongFingerprintTestRecord{
+		VerificationID: r.id, AccountID: r.account.ID, TargetModel: r.model,
+		StartedAt: startedAt, RuleVersion: kongFingerprintRuleVersion, Origin: KongFingerprintOriginMonitor,
+		Context: r.context,
+	}
+}
+func (r *kongFPMFakeRun) MarkPreInserted(time.Time)          {}
 func (r *kongFPMFakeRun) Summary() KongFingerprintRunSummary { return r.summary }
 func (r *kongFPMFakeRun) Abort()                             { r.tester.aborted++ }
 func (r *kongFPMFakeRun) Execute(context.Context, func(KongFingerprintTestEvent)) {
@@ -111,11 +119,26 @@ func (t *kongFPMFakeTester) BeginFor(ctx context.Context, accountID int64, model
 }
 
 type kongFPMFakeStore struct {
-	loaded  KongFPMLoaded
-	pending []KongFPMStoredTest
-	fail    bool
-	failOn  func(b *KongFPMBatch) bool
-	batches []*KongFPMBatch
+	loaded          KongFPMLoaded
+	pending         []KongFPMStoredTest
+	episodeTests    map[string][]KongFPMReplayTest
+	existingIDs     map[string]bool
+	classifiedIDs   map[string]bool
+	storedEpisodes  map[string]KongFPMEpisode
+	testProbes      map[string][]KongFPMReplayPart
+	interruptedVIDs map[string]bool
+	fail            bool
+	failOn          func(b *KongFPMBatch) bool
+	failAfterCommit func(b *KongFPMBatch) bool
+	failEpTests     bool
+	failEpIDs       map[string]bool
+	failTestExists  bool
+	failListProbes  bool
+	failIsClass     bool
+	failLoadEp      bool
+	failMarkInt     bool
+	markedInterrupt int
+	batches         []*KongFPMBatch
 }
 
 func (s *kongFPMFakeStore) LoadMonitorState(context.Context) (*KongFPMLoaded, error) {
@@ -131,7 +154,114 @@ func (s *kongFPMFakeStore) SaveMonitorBatch(_ context.Context, b *KongFPMBatch) 
 	if s.fail || s.failOn != nil && s.failOn(b) {
 		return errors.New("db down")
 	}
+	if b.InitTest != nil {
+		if s.existingIDs == nil {
+			s.existingIDs = map[string]bool{}
+		}
+		s.existingIDs[b.InitTest.VerificationID] = true
+	}
+	if len(b.Classifications) > 0 {
+		if s.classifiedIDs == nil {
+			s.classifiedIDs = map[string]bool{}
+		}
+		for vid := range b.Classifications {
+			s.classifiedIDs[vid] = true
+		}
+	}
+	if len(b.Episodes) > 0 {
+		if s.storedEpisodes == nil {
+			s.storedEpisodes = map[string]KongFPMEpisode{}
+		}
+		for _, ep := range b.Episodes {
+			s.storedEpisodes[ep.ID] = kongFPMCloneEpisode(ep)
+		}
+	}
 	s.batches = append(s.batches, b)
+	if s.failAfterCommit != nil && s.failAfterCommit(b) {
+		return errors.New("commit response lost")
+	}
+	return nil
+}
+
+func (s *kongFPMFakeStore) EpisodeTests(ctx context.Context, episodeID string, _ int64, _ string, since time.Time) ([]KongFPMReplayTest, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s.failEpTests || s.failEpIDs[episodeID] {
+		return nil, errors.New("episode tests read failed")
+	}
+	var out []KongFPMReplayTest
+	for _, t := range s.episodeTests[episodeID] {
+		if !t.StartedAt.Before(since) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+func (s *kongFPMFakeStore) TestExists(ctx context.Context, verificationID string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if s.failTestExists {
+		return false, errors.New("test exists read failed")
+	}
+	return s.existingIDs[verificationID], nil
+}
+
+func (s *kongFPMFakeStore) ListTestProbes(ctx context.Context, verificationID string) ([]KongFPMReplayPart, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s.failListProbes {
+		return nil, errors.New("list probes failed")
+	}
+	return append([]KongFPMReplayPart(nil), s.testProbes[verificationID]...), nil
+}
+
+func (s *kongFPMFakeStore) LoadEpisode(ctx context.Context, episodeID string) (*KongFPMEpisode, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s.failLoadEp {
+		return nil, errors.New("load episode failed")
+	}
+	if ep, ok := s.storedEpisodes[episodeID]; ok {
+		cp := kongFPMCloneEpisode(ep)
+		return &cp, nil
+	}
+	return nil, nil
+}
+
+func (s *kongFPMFakeStore) IsTestClassified(ctx context.Context, verificationID string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if s.failIsClass {
+		return false, errors.New("is classified failed")
+	}
+	return s.classifiedIDs[verificationID], nil
+}
+
+func (s *kongFPMFakeStore) MarkInterruptedMonitorTests(ctx context.Context, _ time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.markedInterrupt++
+	return nil
+}
+
+func (s *kongFPMFakeStore) MarkInterruptedMonitorTest(ctx context.Context, vid string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.failMarkInt {
+		return errors.New("mark interrupted failed")
+	}
+	if s.interruptedVIDs == nil {
+		s.interruptedVIDs = map[string]bool{}
+	}
+	s.interruptedVIDs[vid] = true
 	return nil
 }
 
@@ -221,6 +351,7 @@ func (h *kongFPMHarness) step(at time.Time) {
 	for i := 0; i < 100; i++ {
 		h.m.mu.Lock()
 		h.m.maintainLocked(h.clock.now())
+		h.m.reconcileOpenEpisodesLocked(h.m.ctx, h.clock.now())
 		h.m.flushLocked()
 		due, _ := h.m.nextLocked(h.clock.now())
 		h.m.mu.Unlock()

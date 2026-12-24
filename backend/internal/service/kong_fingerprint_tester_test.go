@@ -287,7 +287,7 @@ func TestKongFingerprintConfidentSinglePart(t *testing.T) {
 				t.Fatalf("落库：%d 条测试 / %d 次收尾 / %d 份探测", len(store.tests), len(store.finished), len(store.probes))
 			}
 			fin := store.finished[0]
-			if fin.Verdict != tc.verdict || fin.EndReason != kongFingerprintEndConfident || fin.RuleVersion != "2" || fin.FinishedAt.IsZero() {
+			if fin.Verdict != tc.verdict || fin.EndReason != kongFingerprintEndConfident || fin.RuleVersion != "3" || fin.FinishedAt.IsZero() {
 				t.Fatalf("收尾记录 = %+v", fin)
 			}
 			probe := store.probes[0]
@@ -295,7 +295,8 @@ func TestKongFingerprintConfidentSinglePart(t *testing.T) {
 				probe.CumProbability == nil || *probe.CumProbability < 0.95 || probe.TemperatureTier == nil || *probe.TemperatureTier != 1 ||
 				len(probe.Scores) != 12 || len(probe.SectionScores) != 10 || probe.DigitCount != 10 || probe.Digits == nil || len(probe.Digits) != 0 ||
 				probe.AnswerText != kongFPGoldenText(t, tc.answer) || probe.ReportedModel != tc.reported || probe.VerifyEgress != "direct" ||
-				probe.ChallengeID != "text-packed-v1" || probe.LibraryVersion["rule_version"] != "2" || probe.LibraryVersion["digest"] == "" {
+				probe.ChallengeID != "text-packed-v1" || probe.LibraryVersion["rule_version"] != "3" || probe.LibraryVersion["digest"] == "" ||
+				probe.CreatedAt.IsZero() {
 				t.Fatalf("探测记录 = %+v", probe)
 			}
 		})
@@ -704,5 +705,72 @@ func TestKongFingerprintPartTimings(t *testing.T) {
 		"data: {\"type\":\"response.completed\",\"response\":{}}\n\n"
 	if _, err := kongReadCodexSSETextNoting(strings.NewReader(stream), func() { calls++ }); err != nil || calls != 1 {
 		t.Fatalf("首段回调 %d 次，err = %v", calls, err)
+	}
+}
+
+// 混合归因（一份难分一对 + 一份未发布模型）时，completion_summary.unreleased_merge 仍独立保留真实的累计概率、confident 与 hits，
+// 同时 all_valid_in_unreleased 为 false 以排除第 9 条合并。
+func TestKongFingerprintCompletionSummaryMixedUnreleasedMerge(t *testing.T) {
+	_, store, _, got := kongFPRunSteps(t, "gpt-6.1-sol",
+		kongFPAnswer(t, "gpt-6.1-sol#1", ""),
+		kongFPAnswer(t, "sol-1201#0", ""),
+	)
+	kongFPCheckResult(t, got, KongFingerprintExecCompleted, kongFingerprintEndPartsDisagree, KongFingerprintVerdictInconclusive, 2)
+	if len(store.finished) != 1 {
+		t.Fatalf("finished = %d", len(store.finished))
+	}
+	cs := store.finished[0].CompletionSummary
+	if cs == nil || cs.UnreleasedMerge == nil {
+		t.Fatalf("unreleased_merge 缺失: %+v", store.finished[0])
+	}
+	um := cs.UnreleasedMerge
+	if um.AllValidInUnreleased {
+		t.Fatalf("混合归因时 all_valid_in_unreleased 必须为 false: %+v", um)
+	}
+	if !um.Confident || um.CumProb <= 0.99 || len(um.Hits) != 1 || um.Hits[0] != "sol-1201" {
+		t.Fatalf("混合归因应保留真实累计概率与命中列表: %+v", um)
+	}
+}
+
+// 真实 Execute 入口验证未发布家族单份早停、SSE 归因、参考排序（采用 S+bias）及免责提示。
+func TestKongFingerprintExecuteFamilyEarlyStopAndRanking(t *testing.T) {
+	// 构造含非零 bias 的家族库：三个未发布成员计数相同，原始得分相同，因此参考排序完全由 S+bias 决定（sol-1224 最大）
+	raw := kongFPFamilyBankJSON(t, "v9-exec", map[string]float64{"sol-1201": -0.077, "sol-1217": -0.087, "sol-1224": 0.164}, 0.85, nil)
+	banks, err := newKongFingerprintBanks(raw, "")
+	if err != nil {
+		t.Fatalf("newKongFingerprintBanks: %v", err)
+	}
+	up := &kongFPFakeUpstream{steps: []kongFPStep{kongFPAnswer(t, "sol-1201#0", "gpt-6.2-sol")}}
+	store := &kongFPFakeStore{}
+	tester := NewKongFingerprintTester(banks, kongFPFakeAccounts{1: kongFPOAuthAccount(1, nil)}, up, store)
+	tester.newID = func() string { return "fam-exec-id" }
+	events, got := kongFPRun(t, context.Background(), tester, 1, "gpt-6.2-sol")
+	kongFPCheckResult(t, got, KongFingerprintExecCompleted, kongFingerprintEndConfident, KongFingerprintVerdictMismatch, 1)
+	if got.Decided != "family:sol-gray" {
+		t.Fatalf("家族早停结论 = %q，期望 family:sol-gray", got.Decided)
+	}
+	if len(got.FamilyRanking) != 3 || got.FamilyRanking[0].Model != "sol-1224" || got.FamilyNote == "" {
+		t.Fatalf("参考排序应按 S+bias 将 sol-1224 排第一且带免责提示: ranking=%+v note=%q", got.FamilyRanking, got.FamilyNote)
+	}
+	parts := kongFPPartEvents(events)
+	if len(parts) != 1 || parts[0].Attribution != "family:sol-gray" {
+		t.Fatalf("SSE 份归因 = %+v", parts)
+	}
+}
+
+// 冲突回报名后超时：测试按失败/timeout 收尾，但 completion_summary.reported_mismatch 保留已发布归属供巡测离线恢复。
+func TestKongFingerprintTimeoutWithReportedMismatchSummary(t *testing.T) {
+	step := kongFPStep{
+		answer: &KongUpstreamAnswer{Text: "### 1\npartial", ReportedModel: "gpt-6.2-sol-2026-12-01", StatusCode: 200},
+		err:    context.DeadlineExceeded,
+	}
+	_, store, _, got := kongFPRunSteps(t, "gpt-6.3-astra", step)
+	kongFPCheckResult(t, got, KongFingerprintExecFailed, kongFingerprintEndTimeout, "", 1)
+	cs := store.finished[0].CompletionSummary
+	if cs == nil || cs.ReportedMismatch == nil {
+		t.Fatalf("超时带冲突回报名应记录 reported_mismatch: %+v", store.finished[0])
+	}
+	if cs.ReportedMismatch.Kind != "published" || cs.ReportedMismatch.Model != "gpt-6.2-sol" || cs.ReportedMismatch.Raw != "gpt-6.2-sol-2026-12-01" {
+		t.Fatalf("reported_mismatch = %+v", cs.ReportedMismatch)
 	}
 }

@@ -15,5 +15,6 @@ func registerKongFingerprintRoutes(admin *gin.RouterGroup, h *handler.Handlers) 
 	// 指纹巡测（DESIGN-openai-fingerprint-monitor.md §5）
 	admin.GET("/kong/fingerprint/monitor", h.Admin.KongFingerprint.MonitorStatus)
 	admin.GET("/kong/fingerprint/monitor/slots", h.Admin.KongFingerprint.MonitorSlots)
+	admin.GET("/kong/fingerprint/monitor/episodes", h.Admin.KongFingerprint.MonitorEpisodes)
 	admin.GET("/kong/fingerprint/records", h.Admin.KongFingerprint.Records)
 }

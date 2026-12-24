@@ -38,6 +38,12 @@ type KongFPMTestFacts struct {
 	Threshold float64
 	// Unreleased 是这次测试所用指纹库的未发布类（重启补归类时取自 context.library，升级前的旧记录没有，按空）。
 	Unreleased []string
+	// UnreleasedFamilies 是这次测试所用指纹库的未发布家族（家族名 -> 成员列表）。
+	UnreleasedFamilies map[string][]string
+	// RuleVersion 是这次测试的规则版本（"3" 及以上带完整 CompletionSummary）。
+	RuleVersion string
+	// CompletionSummary 是测试器收尾时按开测库写入的权威摘要（rule_version >= 3 具备）。
+	CompletionSummary *KongFPCompletionSummary
 	// LibraryDigest 是这次测试所用指纹库的摘要。
 	LibraryDigest string
 	// Beta1 与 Tau 是这次测试所用指纹库的第一层温度与阈值（重启补归类时取自 context.library，旧记录为 0）。
@@ -71,11 +77,12 @@ func (e KongFPMEvidence) Anomaly() bool {
 	return false
 }
 
-// kongFPMClassify 按 §3.1 的顺序归类，命中即停；命中的全部信号都记进依据。bank 用来把回报名对到库里的模型、取难分的一对：
-// 当场归类时是这次测试的库，重启补归类时是现行库；指纹结论是否指向未发布类按 f.Unreleased 判断。
+// kongFPMClassify 按巡测 §3.1 的 11 条顺序归类，命中即停；命中的全部信号都记进依据。
+// 当 f.CompletionSummary 存在（rule_version >= 3）时，优先凭开测库写下的收尾摘要恢复全部 11 条判据，
+// 避免原文写失败或换库重启后丢失回报名映射、有效份数、novelty 或未发布合并结果。
 func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvidence {
 	ev := KongFPMEvidence{TestID: f.TestID, At: f.StartedAt, FingerprintDecided: f.FingerprintDecided}
-	if f.LibraryDigest != bank.Digest() {
+	if bank != nil && f.LibraryDigest != "" && f.LibraryDigest != bank.Digest() && f.CompletionSummary == nil {
 		ev.Note = "按现行库补归类"
 	}
 	mismatched, reported := "", ""
@@ -91,6 +98,13 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 			valid = append(valid, *p.Novelty)
 		}
 	}
+	var rmSummary *KongFPReportedMismatchSummary
+	if f.CompletionSummary != nil && f.CompletionSummary.ReportedMismatch != nil {
+		rmSummary = f.CompletionSummary.ReportedMismatch
+		if mismatched == "" {
+			mismatched = rmSummary.Raw
+		}
+	}
 	// 依据里的回报名：有对不上的取它，否则取第一个回报了的（与目标相符的快照名也留着，与"没回报"区分开）。
 	ev.ReportedModel = reported
 	if mismatched != "" {
@@ -104,15 +118,31 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 	if lunaDecided {
 		ev.Signals = append(ev.Signals, "luna")
 	}
-	unreleasedDecided := f.FingerprintDecided != "" && slices.Contains(f.Unreleased, f.FingerprintDecided)
+	unreleasedDecided := f.FingerprintDecided != "" && (slices.Contains(f.Unreleased, f.FingerprintDecided) ||
+		kongFPMIsFamilyClass(f.FingerprintDecided, f.UnreleasedFamilies))
 	unreleasedParts := ""
 	if f.Execution == KongFingerprintExecCompleted && !unreleasedDecided && f.Verdict == KongFingerprintVerdictInconclusive {
-		unreleasedParts = kongFPMUnreleasedParts(bank, f)
+		if f.CompletionSummary != nil && f.CompletionSummary.UnreleasedMerge != nil {
+			if f.CompletionSummary.UnreleasedMerge.AllValidInUnreleased && f.CompletionSummary.UnreleasedMerge.Confident &&
+				len(f.CompletionSummary.UnreleasedMerge.Hits) > 0 {
+				hits := append([]string(nil), f.CompletionSummary.UnreleasedMerge.Hits...)
+				sort.Strings(hits)
+				unreleasedParts = strings.Join(hits, "|")
+			}
+		} else {
+			unreleasedParts = kongFPMUnreleasedParts(bank, f)
+		}
 		if unreleasedParts != "" {
 			ev.Signals = append(ev.Signals, "fingerprint:"+unreleasedParts)
 		}
 	}
-	if len(valid) > 0 {
+	if f.CompletionSummary != nil && f.CompletionSummary.NoveltyMedian != nil {
+		med := *f.CompletionSummary.NoveltyMedian
+		ev.Novelty = &med
+		if med >= f.Threshold {
+			ev.Signals = append(ev.Signals, "novelty")
+		}
+	} else if len(valid) > 0 {
 		median := kongFPMMedian(valid)
 		ev.Novelty = &median
 		if median >= f.Threshold {
@@ -120,8 +150,21 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 		}
 	}
 	novelHigh := ev.Novelty != nil && *ev.Novelty >= f.Threshold
+	hasValid := kongFPMAnyValid(f.Parts)
+	if f.CompletionSummary != nil {
+		hasValid = f.CompletionSummary.ValidPartCount > 0
+	}
 
 	switch {
+	case rmSummary != nil:
+		switch rmSummary.Kind {
+		case "luna":
+			ev.Category = KongFPMCategoryDowngrade
+		case "published":
+			ev.Category, ev.SwitchedTo = KongFPMCategorySuspectSwitch, rmSummary.Model
+		default:
+			ev.Category = KongFPMCategorySuspectNew
+		}
 	case mismatched != "":
 		known := kongFPMLibraryModel(bank, mismatched)
 		switch {
@@ -133,21 +176,21 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 			ev.Category = KongFPMCategorySuspectNew
 		}
 	case f.EndReason == kongFingerprintEndReportedMismatch:
-		// 测试器因回报名对不上收的尾，那一份的记录却没写成（只在重启补归类时出现）：知道换了，不知道换成什么。
+		// 测试器因回报名对不上收的尾，那一份的记录却没写成（只在旧记录重启补归类时出现）：知道换了，不知道换成什么。
 		ev.Category = KongFPMCategorySuspectUnsure
-	case f.Execution != KongFingerprintExecCompleted || !kongFPMAnyValid(f.Parts):
+	case f.Execution != KongFingerprintExecCompleted || !hasValid:
 		ev.Category = KongFPMCategoryUnmeasured
 	case lunaDecided:
 		ev.Category = KongFPMCategoryDowngrade
 	case unreleasedDecided:
-		// 库里的未发布类（暂定名）：已经认出是哪一个新模型，依据里的 fingerprint:<暂定名> 就是它。
+		// 库里的未发布类或未发布家族：归为疑似新模型，依据里的 fingerprint:<暂定名|family:<F>> 就是它。
 		ev.Category = KongFPMCategorySuspectNew
 	case novelHigh:
 		ev.Category = KongFPMCategorySuspectNew
 	case f.Verdict == KongFingerprintVerdictMismatch && f.FingerprintDecided != "":
 		ev.Category, ev.SwitchedTo = KongFPMCategorySuspectSwitch, kongFPMSwitchTarget(bank, f.Target, f.FingerprintDecided)
 	case f.Verdict == KongFingerprintVerdictInconclusive && unreleasedParts != "":
-		// 各有效份全部落在未发布类里且未发布类合并概率达阈值（只是在多个未发布类之间难分），归为疑似新模型。
+		// 各有效份全部落在独立未发布类或未发布家族内且全部未发布具体模型合并概率达阈值，归为疑似新模型。
 		ev.Category = KongFPMCategorySuspectNew
 	case f.Verdict == KongFingerprintVerdictInconclusive:
 		ev.Category = KongFPMCategorySuspectUnsure
@@ -155,6 +198,21 @@ func kongFPMClassify(bank *KongFingerprintBank, f KongFPMTestFacts) KongFPMEvide
 		ev.Category = KongFPMCategoryNormal
 	}
 	return ev
+}
+
+func kongFPMIsFamilyClass(id string, families map[string][]string) bool {
+	if !strings.HasPrefix(id, kongFingerprintFamilyPrefix) {
+		return false
+	}
+	name := strings.TrimPrefix(id, kongFingerprintFamilyPrefix)
+	if name == "" {
+		return false
+	}
+	if len(families) == 0 {
+		return true
+	}
+	_, ok := families[name]
+	return ok
 }
 
 // kongFPMUnreleasedParts 检查判不准的测试是否所有有效份都落在未发布类内，且累计得分下未发布类总概率达到第一层阈值。
@@ -353,12 +411,23 @@ type KongFPMSnapshot struct {
 	Identity string `json:"identity,omitempty"`
 }
 
-// kongFPMIdentity 是账号对应的上游 ChatGPT 账号标识（不是凭据）。
+// kongFPMIdentity 是账号对应的上游 ChatGPT 账号标识（带前缀区分来源；两者皆空返回空串）。
 func kongFPMIdentity(a *Account) string {
-	if id := strings.TrimSpace(a.GetCredential("chatgpt_account_id")); id != "" {
-		return id
+	if a == nil {
+		return ""
 	}
-	return strings.TrimSpace(a.GetCredential("organization_id"))
+	if id := strings.TrimSpace(a.GetCredential("chatgpt_account_id")); id != "" {
+		return "acct:" + id
+	}
+	if id := strings.TrimSpace(a.GetCredential("organization_id")); id != "" {
+		return "org:" + id
+	}
+	return ""
+}
+
+// kongFPMIdentityHasPrefix 判断身份串是否已按带前缀规范编码（兼容升级前无前缀旧值）。
+func kongFPMIdentityHasPrefix(id string) bool {
+	return strings.HasPrefix(id, "acct:") || strings.HasPrefix(id, "org:")
 }
 
 // kongFPMSnapshotFrom 从额度接口的响应生成准入快照；recorded 是账号此刻的 extra，只用来判定单主窗口属于哪个窗口。

@@ -63,6 +63,8 @@ type kongFPMRun interface {
 	// Bank 是这次测试用的指纹库：开测时写进 context.library，测完按它归类。
 	Bank() *KongFingerprintBank
 	SetContext(map[string]any)
+	BuildInitialRecord(startedAt time.Time) *KongFingerprintTestRecord
+	MarkPreInserted(startedAt time.Time)
 	Execute(ctx context.Context, emit func(KongFingerprintTestEvent))
 	Summary() KongFingerprintRunSummary
 	Abort()
@@ -95,22 +97,51 @@ type kongFPMDue struct {
 }
 
 type kongFPMDirty struct {
-	pairs    map[kongFPMKey]*KongFPMPair
-	slots    map[string]*KongFPMSlot
-	episodes map[string]*KongFPMEpisode
-	reads    map[int64]*KongFPMRead
-	cls      map[string]KongFPMEvidence
+	pairs       map[kongFPMKey]*KongFPMPair
+	slots       map[string]*KongFPMSlot
+	episodes    map[string]*KongFPMEpisode
+	reads       map[int64]*KongFPMRead
+	cls         map[string]KongFPMEvidence
+	meta        *KongFPMMeta
+	identities  map[int64]string
+	finishTests map[string]*KongFingerprintTestRecord
 }
 
 func newKongFPMDirty() kongFPMDirty {
 	return kongFPMDirty{
 		pairs: map[kongFPMKey]*KongFPMPair{}, slots: map[string]*KongFPMSlot{},
-		episodes: map[string]*KongFPMEpisode{}, reads: map[int64]*KongFPMRead{}, cls: map[string]KongFPMEvidence{},
+		episodes: map[string]*KongFPMEpisode{}, reads: map[int64]*KongFPMRead{},
+		cls: map[string]KongFPMEvidence{}, identities: map[int64]string{},
+		finishTests: map[string]*KongFingerprintTestRecord{},
 	}
 }
 
 func (d *kongFPMDirty) empty() bool {
-	return len(d.pairs)+len(d.slots)+len(d.episodes)+len(d.reads)+len(d.cls) == 0
+	return len(d.pairs)+len(d.slots)+len(d.episodes)+len(d.reads)+len(d.cls)+len(d.identities)+len(d.finishTests) == 0 && d.meta == nil
+}
+
+// kongFPMPendingEvent 是尚未落库提交的本段有序事件（测试、身份硬边界、大类硬边界或关闭），
+// 保证存活重试、换库刷新、硬边界与崩溃重启始终按同一业务时序结算。
+type kongFPMPendingEvent struct {
+	kind           string // "test" | "identity_cut" | "category_cut"
+	at             time.Time
+	test           *KongFPMReplayTest
+	probeUncertain bool
+	trigger        string
+}
+
+// kongFPMPendingInit 记录开测事务响应丢失且 TestExists 暂不可达的绑定，核实前阻止重复开测与 UPSERT 覆盖。
+type kongFPMPendingInit struct {
+	vid         string
+	due         kongFPMDue
+	pair        *KongFPMPair
+	slotID      string
+	started     time.Time
+	prevAttempt *time.Time
+	prevFanout  bool
+	prevSince   *time.Time
+	prevTrack   *time.Time
+	removedSlot *KongFPMSlot
 }
 
 // KongFingerprintMonitor 是指纹巡测。
@@ -125,13 +156,34 @@ type KongFingerprintMonitor struct {
 	now      func() time.Time
 	jitter   func() float64 // [0, 1)
 	newID    func() string
+	bootAt   time.Time
+	// bootBaseline 是创建巡测时启动选库生效的基线，用于恢复时准确计入启动文件换库与恢复前管理换库两次迁移。
+	bootBaseline KongFPMBaseline
 
-	mu       sync.Mutex
-	ready    bool
-	pairs    map[kongFPMKey]*KongFPMPair
-	slots    map[string]*KongFPMSlot
-	episodes map[string]*KongFPMEpisode
-	reads    map[int64]*KongFPMRead
+	mu         sync.Mutex
+	ready      bool
+	metaLoaded bool
+	pairs      map[kongFPMKey]*KongFPMPair
+	slots      map[string]*KongFPMSlot
+	episodes   map[string]*KongFPMEpisode
+	reads      map[int64]*KongFPMRead
+	// meta 记录持久化基线世代号 baseline_seq 与最近生效基线；preRecoverReloads 记恢复完成前的相对换库次数。
+	meta                 KongFPMMeta
+	preRecoverReloads    int64
+	identities           map[int64]string
+	persistedEpisodes    map[string]KongFPMEpisode
+	pendingEvents        map[string][]kongFPMPendingEvent
+	pendingRefresh       map[string]bool
+	pendingIdentityEp    map[string]bool
+	pendingInits         map[kongFPMKey]*kongFPMPendingInit
+	pendingInterruptVIDs map[string]bool
+	pendingBootCut       *time.Time
+	// epBlocked 标记当前尚未完成对账的段（读取失败或探测核查失败），阻止该段相关的分类与状态提前落盘。
+	epBlocked map[string]bool
+	// epCandidates 是本轮对账算出的待提交候选段，仅在 SaveMonitorBatch 成功后晋升进 m.episodes。
+	epCandidates map[string]KongFPMEpisode
+	// uncertainEps 记录上一次 SaveMonitorBatch 返回错误且提交结果未知的段，下次对账先经 LoadEpisode 核实正式起点。
+	uncertainEps map[string]bool
 	// fanoutAt 是各模型最近一次开扩散检查的时刻（含已移出的对开的），6 小时冷却按它算。
 	fanoutAt map[string]time.Time
 	// removedFanout 是已移出的对开扩散的时刻：同一对重新纳入时带回去，它是冷却在库里的唯一来源。
@@ -139,9 +191,10 @@ type KongFingerprintMonitor struct {
 	scopeAt       time.Time
 	dirty         kongFPMDirty
 
-	ctx    context.Context
-	cancel context.CancelFunc
-	done   chan struct{}
+	reloadCh chan struct{}
+	ctx      context.Context
+	cancel   context.CancelFunc
+	done     chan struct{}
 }
 
 // NewKongFingerprintMonitor 创建巡测。目标能不能在现行指纹库上测不影响创建与启动：每次开测前按现行库判断，测不了的跳过
@@ -157,13 +210,23 @@ func NewKongFingerprintMonitor(cfg KongFingerprintMonitorConfig, tester *KongFin
 func newKongFingerprintMonitor(cfg KongFingerprintMonitorConfig, banks *KongFingerprintBanks, tester kongFPMTester,
 	accounts kongFPMAccounts, quota kongFPMQuota, store KongFPMStore) *KongFingerprintMonitor {
 	ctx, cancel := context.WithCancel(context.Background())
+	var bootBase KongFPMBaseline
+	if banks != nil {
+		bootBase = kongFPMCurrentBaseline(banks.Current())
+	}
 	return &KongFingerprintMonitor{
 		cfg: cfg, banks: banks, tester: tester, accounts: accounts, quota: quota, store: store,
 		now: time.Now, jitter: rand.Float64, newID: func() string { return uuid.NewString() },
+		bootAt: kongNormTime(time.Now()), bootBaseline: bootBase,
 		pairs: map[kongFPMKey]*KongFPMPair{}, slots: map[string]*KongFPMSlot{},
 		episodes: map[string]*KongFPMEpisode{}, reads: map[int64]*KongFPMRead{}, fanoutAt: map[string]time.Time{},
-		removedFanout: map[kongFPMKey]time.Time{},
-		dirty:         newKongFPMDirty(), ctx: ctx, cancel: cancel, done: make(chan struct{}),
+		identities: map[int64]string{}, persistedEpisodes: map[string]KongFPMEpisode{},
+		pendingEvents: map[string][]kongFPMPendingEvent{}, pendingRefresh: map[string]bool{},
+		pendingIdentityEp: map[string]bool{}, pendingInits: map[kongFPMKey]*kongFPMPendingInit{},
+		pendingInterruptVIDs: map[string]bool{},
+		epBlocked:            map[string]bool{}, epCandidates: map[string]KongFPMEpisode{},
+		uncertainEps: map[string]bool{}, removedFanout: map[kongFPMKey]time.Time{},
+		dirty: newKongFPMDirty(), reloadCh: make(chan struct{}, 1), ctx: ctx, cancel: cancel, done: make(chan struct{}),
 	}
 }
 
@@ -174,8 +237,52 @@ var kongFPMRunning atomic.Pointer[KongFingerprintMonitor]
 func (m *KongFingerprintMonitor) Start() {
 	slog.Info("kong fingerprint monitor: 启动", "models", m.cfg.Models, "interval", m.cfg.Interval.String(), "novelty", m.cfg.Novelty)
 	m.banks.attach(KongFPConsumerMonitor, m.cfg.validate)
+	m.banks.attachReloadHooks(m.onBankApproved, m.currentBaselineSeq)
 	kongFPMRunning.Store(m)
 	go m.loop()
+}
+
+func (m *KongFingerprintMonitor) currentBaselineSeq() int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.metaLoaded {
+		return m.meta.BaselineSeq + m.preRecoverReloads
+	}
+	return m.meta.BaselineSeq
+}
+
+// onBankApproved 在管理接口换库批准时在 m.mu 内原子发布新库指针并递增有效基线世代号。
+// 这样新库发布与巡测对账+提交共享 m.mu 同步点，不会在候选核对与写库之间插入新库指针。
+func (m *KongFingerprintMonitor) onBankApproved(bank *KongFingerprintBank, publish func(seq int64)) int64 {
+	m.mu.Lock()
+	active := kongFPMCurrentBaseline(bank)
+	var seq int64
+	if !m.metaLoaded {
+		m.preRecoverReloads++
+		seq = m.meta.BaselineSeq + m.preRecoverReloads
+	} else {
+		if m.meta.BaselineSeq == 0 || m.meta.LastActiveBaseline != active {
+			m.meta.BaselineSeq++
+			m.meta.LastActiveBaseline = active
+			metaCopy := m.meta
+			m.dirty.meta = &metaCopy
+			for _, ep := range m.episodes {
+				if ep.EndedAt == nil {
+					m.pendingRefresh[ep.ID] = true
+				}
+			}
+		}
+		seq = m.meta.BaselineSeq
+	}
+	if publish != nil {
+		publish(seq)
+	}
+	m.mu.Unlock()
+	select {
+	case m.reloadCh <- struct{}{}:
+	default:
+	}
+	return seq
 }
 
 // Stop 停止工作协程并等它退出；进行中的测试随之取消，重启后按库里的记录补归类。
@@ -196,10 +303,15 @@ func StopKongFingerprintMonitor() {
 
 func (m *KongFingerprintMonitor) loop() {
 	defer close(m.done)
-	// 退出前把待写的再写一次（例如测试被取消前刚读到的额度快照）；进行中的测试留给重启补归类。
+	// 退出前把已就绪的待写再写一次；使用有界独立上下文完成必要对账，但若核查/读库失败仍禁止覆盖正式历史。
 	defer func() {
 		m.mu.Lock()
-		m.flushLocked()
+		if m.ready {
+			shutCtx, shutCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			m.reconcileOpenEpisodesLocked(shutCtx, kongNormTime(m.now()))
+			shutCancel()
+			m.flushLocked()
+		}
 		m.mu.Unlock()
 	}()
 	for !m.recover() {
@@ -208,12 +320,13 @@ func (m *KongFingerprintMonitor) loop() {
 		}
 	}
 	for m.ctx.Err() == nil {
-		now := m.now()
+		now := kongNormTime(m.now())
 		if now.Sub(m.scopeAt) >= kongFPMScopeEvery {
 			m.refreshScope(now)
 		}
 		m.mu.Lock()
 		m.maintainLocked(now)
+		m.reconcileOpenEpisodesLocked(m.ctx, now)
 		m.flushLocked()
 		due, wait := m.nextLocked(now)
 		m.mu.Unlock()
@@ -236,6 +349,8 @@ func (m *KongFingerprintMonitor) sleep(d time.Duration) bool {
 	select {
 	case <-m.ctx.Done():
 		return false
+	case <-m.reloadCh:
+		return true
 	case <-t.C:
 		return true
 	}
@@ -277,21 +392,68 @@ func (m *KongFingerprintMonitor) recover() bool {
 	}
 	for i := range loaded.Episodes {
 		e := loaded.Episodes[i]
+		seeded := e.EndedAt == nil && kongFPMSeedLegacyHardCuts(&e)
 		m.episodes[e.ID] = &e
+		m.persistedEpisodes[e.ID] = kongFPMCloneEpisode(e)
+		if seeded {
+			m.dirty.episodes[e.ID] = m.episodes[e.ID]
+		}
 	}
 	for i := range loaded.Reads {
 		r := loaded.Reads[i]
 		m.reads[r.AccountID] = &r
 	}
+	for accID, ident := range loaded.Identities {
+		if ident != "" {
+			m.identities[accID] = ident
+		}
+	}
+	if loaded.Meta != nil {
+		m.meta = *loaded.Meta
+	}
+	// 启动基线核对：先计入启动选库相对持久化基线的变化，再叠加恢复完成前发生的管理换库次数。
+	bank := m.banks.Current()
+	activeBaseline := kongFPMCurrentBaseline(bank)
+	metaChanged := false
+	if m.meta.BaselineSeq == 0 || m.meta.LastActiveBaseline != m.bootBaseline {
+		m.meta.BaselineSeq++
+		metaChanged = true
+	}
+	if m.preRecoverReloads > 0 {
+		m.meta.BaselineSeq += m.preRecoverReloads
+		m.preRecoverReloads = 0
+		metaChanged = true
+	}
+	if metaChanged || m.meta.LastActiveBaseline != activeBaseline {
+		m.meta.LastActiveBaseline = activeBaseline
+		metaCopy := m.meta
+		m.dirty.meta = &metaCopy
+	}
+	m.metaLoaded = true
+	if m.banks != nil {
+		m.banks.setSyncedSeq(m.meta.BaselineSeq)
+	}
 	configured := map[string]bool{}
 	for _, model := range m.cfg.Models {
 		configured[model] = true
 	}
-	// 开测前的写库必须写成才发挑战，所以这里的测试都有落库的对与时隙绑定，每一对最多一次（之后的开测会连同它的归类一起写库）。
-	// 按开始时刻逐个补归类；状态按各自的收尾时刻推进，开扩散、段的结束等时刻都是当时的，不是重启的时刻。指纹结论是否指向
-	// 未发布类按这次测试 context.library 里的名单判断，回报名对照用现行库（与这次测试的库不同时依据里注明）。
-	bank := m.banks.Current()
-	sort.SliceStable(tests, func(i, j int) bool { return tests[i].Facts.StartedAt.Before(tests[j].Facts.StartedAt) })
+	// 按原测试收尾时刻升序逐个补归类并沿统一 §4.2 顺序推进子版本状态。
+	sort.SliceStable(tests, func(i, j int) bool {
+		a, b := tests[i].FinishedAt, tests[j].FinishedAt
+		if a.IsZero() {
+			a = tests[i].Facts.StartedAt
+		}
+		if b.IsZero() {
+			b = tests[j].Facts.StartedAt
+		}
+		if !a.Equal(b) {
+			return a.Before(b)
+		}
+		if !tests[i].Facts.StartedAt.Equal(tests[j].Facts.StartedAt) {
+			return tests[i].Facts.StartedAt.Before(tests[j].Facts.StartedAt)
+		}
+		return tests[i].Facts.TestID < tests[j].Facts.TestID
+	})
 	for _, st := range tests {
 		key := kongFPMKey{st.AccountID, st.Facts.Target}
 		ev := kongFPMClassify(bank, st.Facts)
@@ -310,11 +472,15 @@ func (m *KongFingerprintMonitor) recover() bool {
 		if at.IsZero() {
 			at = st.Facts.StartedAt
 		}
-		m.applyLocked(due, ev, at)
+		at = kongNormTime(at)
+		replayTest := kongFPMReplayTestFromFacts(st.Facts, ev, at, st.AccountID)
+		m.applyLocked(due, ev, &replayTest, false, at)
 		slog.Info("kong fingerprint monitor: 补归类重启前测完的测试", "account_id", st.AccountID, "model", st.Facts.Target,
 			"test_id", st.Facts.TestID, "category", ev.Category)
 	}
-	now := m.now()
+	now := kongNormTime(m.now())
+	// 先结算启动时已经过期的未显示异常段，避免停机期间已到期的段在冻结前被误记晚于 EndedAt 的换库历史。
+	m.expireUnverifiedEpisodesLocked(now)
 	// 还绑定着测试的时隙：那次测试在进程退出时没测完，按"中断"结束，不重新测；下一个时隙从那次开测起排。
 	for _, p := range m.pairs {
 		s := m.slots[p.SlotID]
@@ -330,14 +496,28 @@ func (m *KongFingerprintMonitor) recover() bool {
 		m.newSlotLocked(p, m.skipAhead(started.Add(m.jittered()), now), now)
 		m.markPair(p)
 	}
+	// 为上次进程遗留的所有未收尾巡测测试（含无平时时隙的纯 observe / fanout 测试）补齐明确中断终态；失败时记住截止线由维护重试。
+	bootCut := kongFPMEarlier(m.bootAt, now)
+	if err := m.store.MarkInterruptedMonitorTests(ctx, bootCut); err != nil {
+		slog.Warn("kong fingerprint monitor: 启动标记未收尾巡测中断终态失败，将延后重试", "error", err)
+		m.pendingBootCut = &bootCut
+	}
 	for key, p := range m.pairs {
 		if !configured[key.Model] {
 			m.removePairLocked(key, p, now)
 		}
 	}
+	// 启动核查（§4.4）：仅对仍开放的段标记纯换库/基线核查；已关闭但仍有补归类待写事件的段会先结算早期事件再保持冻结终态。
+	for _, ep := range m.episodes {
+		if ep.EndedAt == nil {
+			m.pendingRefresh[ep.ID] = true
+		}
+	}
+	m.reconcileOpenEpisodesLocked(ctx, now)
 	m.ready = true
 	m.flushLocked()
-	slog.Info("kong fingerprint monitor: 状态已读回", "pairs", len(m.pairs), "open_episodes", m.openEpisodesLocked(), "reclassified", len(tests))
+	slog.Info("kong fingerprint monitor: 状态已读回", "pairs", len(m.pairs), "open_episodes", m.openEpisodesLocked(),
+		"reclassified", len(tests), "baseline_seq", m.meta.BaselineSeq)
 	return true
 }
 
@@ -395,7 +575,11 @@ func (m *KongFingerprintMonitor) refreshScope(now time.Time) {
 // removePairLocked 把一对移出巡测：未结束的时隙以"移出"结束，进行中的段以"停止巡测"结束。
 func (m *KongFingerprintMonitor) removePairLocked(key kongFPMKey, p *KongFPMPair, now time.Time) {
 	if s := m.slots[p.SlotID]; s != nil && s.EndedAt == nil {
-		if s.VerificationID == "" && !now.Before(s.PlannedAt.Add(m.cfg.Interval)) {
+		if pi := m.pendingInits[key]; pi != nil && pi.slotID == s.ID {
+			// 开测结果待核实时移出：先保存时隙引用，待核查确认是否存在后再决定是否清除临时 VID 并落盘
+			m.endSlotLocked(s, "removed", now)
+			pi.removedSlot = s
+		} else if s.VerificationID == "" && !now.Before(s.PlannedAt.Add(m.cfg.Interval)) {
 			m.expireSlotLocked(s) // 移出之前就已过期（网关停着时），照过期记，不拖到移出的时刻
 		} else {
 			m.endSlotLocked(s, "removed", now)
@@ -414,12 +598,41 @@ func (m *KongFingerprintMonitor) removePairLocked(key kongFPMKey, p *KongFPMPair
 
 // maintainLocked 处理只随时间发生的变化（逐对见 maintainPairLocked），并清掉内存里结束超过 3 天、已写进库的段。
 func (m *KongFingerprintMonitor) maintainLocked(now time.Time) {
+	if m.pendingBootCut != nil {
+		cutCtx, cutCancel := context.WithTimeout(m.ctx, kongFPMPersistTimeout)
+		err := m.store.MarkInterruptedMonitorTests(cutCtx, *m.pendingBootCut)
+		cutCancel()
+		if err == nil {
+			m.pendingBootCut = nil
+		}
+	}
+	if len(m.pendingInterruptVIDs) > 0 {
+		intCtx, intCancel := context.WithTimeout(m.ctx, kongFPMPersistTimeout)
+		for vid := range m.pendingInterruptVIDs {
+			if intCtx.Err() != nil {
+				break
+			}
+			if err := m.store.MarkInterruptedMonitorTest(intCtx, vid); err != nil {
+				slog.Warn("kong fingerprint monitor: 重试标记单条中断测试失败，将继续保留", "verification_id", vid, "error", err)
+				continue
+			}
+			delete(m.pendingInterruptVIDs, vid)
+		}
+		intCancel()
+	}
+	m.resolvePendingInitsLocked(now)
 	for _, p := range m.pairs {
 		m.maintainPairLocked(p, now)
 	}
 	for id, e := range m.episodes {
-		if e.EndedAt != nil && now.Sub(*e.EndedAt) > kongFPMRecentEvents && m.dirty.episodes[id] == nil {
+		if e.EndedAt != nil && now.Sub(*e.EndedAt) > kongFPMRecentEvents && m.dirty.episodes[id] == nil && len(m.pendingEvents[id]) == 0 && !m.uncertainEps[id] {
 			delete(m.episodes, id)
+			delete(m.persistedEpisodes, id)
+			delete(m.pendingEvents, id)
+			delete(m.pendingRefresh, id)
+			delete(m.pendingIdentityEp, id)
+			delete(m.epBlocked, id)
+			delete(m.epCandidates, id)
 		}
 	}
 }
@@ -457,13 +670,25 @@ func (m *KongFingerprintMonitor) maintainPairLocked(p *KongFPMPair, now time.Tim
 		m.markPair(p)
 	}
 	if e.ShownAt == nil && quiet >= kongFPMUnverified {
-		// 结束时刻记期限（最后一次有效结果 + 24 小时），网关停着时不拖到重启。
-		m.closeEpisodeLocked(e, "unverified", kongFPMEarlier(now, e.LastValidAt.Add(kongFPMUnverified)))
-		p.EpisodeID, p.NormalStreak, p.Tracking = "", 0, false
-		if !p.FanoutPending {
-			p.TrackDue = nil
+		m.expireUnverifiedPairLocked(p, e, now)
+	}
+}
+
+func (m *KongFingerprintMonitor) expireUnverifiedPairLocked(p *KongFPMPair, e *KongFPMEpisode, now time.Time) {
+	// 结束时刻记期限（最后一次有效结果 + 24 小时），网关停着或跨测试期限时不拖到更晚时刻。
+	m.closeEpisodeLocked(e, "unverified", kongFPMEarlier(now, e.LastValidAt.Add(kongFPMUnverified)))
+	p.EpisodeID, p.NormalStreak, p.Tracking = "", 0, false
+	if !p.FanoutPending {
+		p.TrackDue = nil
+	}
+	m.markPair(p)
+}
+
+func (m *KongFingerprintMonitor) expireUnverifiedEpisodesLocked(now time.Time) {
+	for _, p := range m.pairs {
+		if e := m.episodes[p.EpisodeID]; e != nil && e.EndedAt == nil && e.ShownAt == nil && now.Sub(e.LastValidAt) >= kongFPMUnverified {
+			m.expireUnverifiedPairLocked(p, e, now)
 		}
-		m.markPair(p)
 	}
 }
 
@@ -494,6 +719,9 @@ func kongFPMEarlier(a, b time.Time) time.Time {
 
 // nextLocked 取已到期里最早的一项（同时到期时追踪在前）；没有到期的返回离下一次到期还有多久。
 func (m *KongFingerprintMonitor) nextLocked(now time.Time) (*kongFPMDue, time.Duration) {
+	if m.flushBlockedLocked() {
+		return nil, kongFPMIdleWake
+	}
 	var best *kongFPMDue
 	var bestAt time.Time
 	var soonest time.Time
@@ -550,6 +778,8 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 		m.postpone(due, KongFPMSkipAccountInvalid, kongFPMSkipRetry)
 		return
 	}
+	// 无挑战期间观测到非空上游身份变化（U1 -> U2）即立刻原子更新 last_known_identity 并截断受影响开放段
+	m.observeIdentity(account, now)
 	if kongFPMRateLimited(account, now) {
 		m.postpone(due, KongFPMSkipRateLimited, kongFPMSkipRetry)
 		return
@@ -580,6 +810,7 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 	}
 	// 执行权是在读额度之后取的，账号可能在这期间变了（例如恢复了调度）：用这次执行要用的账号再过一遍条件。
 	account, now = run.Account(), m.now()
+	m.observeIdentity(account, now)
 	switch {
 	case !kongFPMInScope(account):
 		reason = KongFPMSkipAccountInvalid
@@ -617,11 +848,16 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 		run.Abort()
 		return
 	}
+	if m.flushBlockedLocked() {
+		m.mu.Unlock()
+		run.Abort()
+		m.postpone(due, KongFPMSkipStateWriteFailed, kongFPMBusyRetry)
+		return
+	}
 	run.SetContext(m.testContextLocked(snap, due, slot, run.Bank()))
-	// 开测先写库：这次尝试、时隙的绑定与开测时刻、执行掉的扩散检查、观察期的下一次到期，测到一半退出也不重发。写不成就不开测，
-	// 推后再试——发出去的挑战都有落库的归属，之前积压的状态也随这次一起写进去。
+	// 开测单一原子生效点（§4.5 约束 1）：创建 kong_fingerprint_tests 初始行与绑定时隙/消耗扩散/推进追踪在同一事务中提交。
 	prevAttempt, prevFanout, prevSince, prevTrack := p.LastAttemptAt, p.FanoutPending, p.FanoutSince, p.TrackDue
-	started := now
+	started := kongNormTime(now)
 	p.LastAttemptAt = &started
 	if due.base {
 		slot.VerificationID, slot.StartedAt = run.ID(), &started
@@ -635,17 +871,54 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 		p.TrackDue = next
 	}
 	m.markPair(p)
-	if !m.flushLocked() {
-		p.LastAttemptAt, p.FanoutPending, p.FanoutSince, p.TrackDue = prevAttempt, prevFanout, prevSince, prevTrack
-		if due.base {
-			slot.VerificationID, slot.StartedAt = "", nil
-			slot.Attempts--
+	initRec := run.BuildInitialRecord(started)
+	if !m.flushWithInitLocked(initRec) {
+		// 响应丢失（结果未知）时先核查 DB 是否已落盘，避免盲目假定未创建而重复挑战。
+		checkCtx, checkCancel := context.WithTimeout(context.Background(), kongFPMPersistTimeout)
+		exists, checkErr := m.store.TestExists(checkCtx, run.ID())
+		checkCancel()
+		switch {
+		case checkErr == nil && exists:
+			// 开测事务实际已落盘：标记记录中断终态（覆盖纯追踪/扩散，失败入队重试）并按中断结算该次平时时隙绑定，不重复发挑战
+			markCtx, markCancel := context.WithTimeout(context.Background(), kongFPMPersistTimeout)
+			m.markInterruptedVIDLocked(markCtx, run.ID())
+			markCancel()
+			if due.base && slot != nil && slot.EndedAt == nil {
+				m.endSlotLocked(slot, "interrupted", started)
+				m.newSlotLocked(p, started.Add(m.jittered()), started)
+				m.markPair(p)
+				m.flushLocked()
+			}
+			m.mu.Unlock()
+			run.Abort()
+			return
+		case checkErr != nil:
+			// 核查也失败（尚待核实）：释放执行权且不发挑战，保留前后状态待维护循环核实，禁止回退覆盖或重复开测
+			slotID := ""
+			if due.base && slot != nil {
+				slotID = slot.ID
+			}
+			m.pendingInits[due.key] = &kongFPMPendingInit{
+				vid: run.ID(), due: due, pair: p, slotID: slotID, started: started,
+				prevAttempt: prevAttempt, prevFanout: prevFanout, prevSince: prevSince, prevTrack: prevTrack,
+			}
+			m.mu.Unlock()
+			run.Abort()
+			return
+		default:
+			// 明确确认未落盘：安全回退并推迟 10 分钟
+			p.LastAttemptAt, p.FanoutPending, p.FanoutSince, p.TrackDue = prevAttempt, prevFanout, prevSince, prevTrack
+			if due.base {
+				slot.VerificationID, slot.StartedAt = "", nil
+				slot.Attempts--
+			}
+			m.mu.Unlock()
+			run.Abort()
+			m.postpone(due, KongFPMSkipStateWriteFailed, kongFPMBusyRetry)
+			return
 		}
-		m.mu.Unlock()
-		run.Abort()
-		m.postpone(due, KongFPMSkipStateWriteFailed, kongFPMBusyRetry)
-		return
 	}
+	run.MarkPreInserted(started)
 	m.mu.Unlock()
 
 	run.Execute(m.ctx, func(KongFingerprintTestEvent) {})
@@ -654,20 +927,65 @@ func (m *KongFingerprintMonitor) attempt(due kongFPMDue) {
 	if r == nil {
 		return // 没走到收尾（不应发生）：重启后按库里的记录补归类
 	}
+	// 若有有效份在探测写库时失败或响应丢失，尝试从 DB 回读实际探测；若回读也失败则标记 probeUncertain，
+	// 待维护重试核实，绝不把网络抖动误判为有效原文缺失而截断家族区间。
+	replayParts := append([]KongFingerprintRunPart(nil), sum.Parts...)
+	probeUncertain := false
+	if sum.CompletionSummary != nil && sum.CompletionSummary.ValidPartCount > 0 {
+		anyValidUnpersisted := false
+		for _, rp := range replayParts {
+			if rp.Valid && !rp.Persisted {
+				anyValidUnpersisted = true
+				break
+			}
+		}
+		if anyValidUnpersisted {
+			cctx, ccancel := context.WithTimeout(context.Background(), kongFPMPersistTimeout)
+			dbProbes, cerr := m.store.ListTestProbes(cctx, sum.TestID)
+			ccancel()
+			if cerr != nil {
+				probeUncertain = true
+			} else {
+				// 使用 DB 实际落盘探测替换，确保与崩溃重启路径输入完全一致
+				converted := make([]KongFingerprintRunPart, 0, len(dbProbes))
+				for _, dp := range dbProbes {
+					converted = append(converted, KongFingerprintRunPart{
+						PartIndex: dp.PartIndex, CreatedAt: kongNormTime(dp.CreatedAt), AnswerText: dp.AnswerText,
+						ReportedModel: dp.ReportedModel, Valid: dp.Valid, Scores: dp.Scores, Persisted: true,
+					})
+				}
+				replayParts = converted
+			}
+		}
+	}
 	// 停机时被取消的也在这里归类：内存里的摘要比库里全（某一份写库失败时库里少那一份），平时时隙记为"中断"。
 	// 归类用这次测试的那份库：进行中换了库，这次照旧按开测时的库归类。
 	due.interrupted = r.Execution == KongFingerprintExecCancelled
 	bank := run.Bank()
 	facts := KongFPMTestFacts{
-		TestID: sum.TestID, StartedAt: sum.StartedAt, Target: due.key.Model,
+		TestID: sum.TestID, StartedAt: kongNormTime(sum.StartedAt), Target: due.key.Model,
 		FingerprintDecided: sum.FingerprintDecided, Parts: sum.Parts, Threshold: m.cfg.Novelty,
 		Execution: r.Execution, Verdict: r.Verdict, EndReason: r.EndReason,
-		Unreleased: bank.Unreleased(), LibraryDigest: bank.Digest(),
-		Beta1: bank.beta1, Tau: bank.tau,
+		Unreleased: bank.Unreleased(), UnreleasedFamilies: bank.UnreleasedFamiliesSummary(),
+		RuleVersion: kongFingerprintRuleVersion, CompletionSummary: sum.CompletionSummary,
+		LibraryDigest: bank.Digest(),
+		Beta1:         bank.beta1, Tau: bank.tau,
 	}
 	ev := kongFPMClassify(bank, facts)
+	finishAt := kongNormTime(m.now())
+	if sum.FinishedRecord != nil && !sum.FinishedRecord.FinishedAt.IsZero() {
+		finishAt = kongNormTime(sum.FinishedRecord.FinishedAt)
+	}
+	replayFacts := facts
+	replayFacts.Parts = replayParts
+	replayTest := kongFPMReplayTestFromFacts(replayFacts, ev, finishAt, due.key.AccountID)
 	m.mu.Lock()
-	m.applyLocked(due, ev, m.now())
+	if !sum.FinishPersisted && sum.FinishedRecord != nil {
+		recCopy := *sum.FinishedRecord
+		m.dirty.finishTests[sum.TestID] = &recCopy
+	}
+	m.applyLocked(due, ev, &replayTest, probeUncertain, finishAt)
+	m.reconcileOpenEpisodesLocked(context.Background(), finishAt)
 	m.flushLocked()
 	m.mu.Unlock()
 	if ev.Anomaly() {
@@ -763,8 +1081,10 @@ func (m *KongFingerprintMonitor) postpone(due kongFPMDue, reason string, after t
 	m.flushLocked()
 }
 
-// applyLocked 按一次测试的归类推进这一对的状态（§2、§3.3）。
-func (m *KongFingerprintMonitor) applyLocked(due kongFPMDue, ev KongFPMEvidence, now time.Time) {
+// applyLocked 按一次测试的归类推进这一对的状态（§2、§3.3）并把跨轮子版本事件按业务时序入队待对账。
+func (m *KongFingerprintMonitor) applyLocked(due kongFPMDue, ev KongFPMEvidence, replay *KongFPMReplayTest, probeUncertain bool, now time.Time) {
+	now = kongNormTime(now)
+	ev.At = kongNormTime(ev.At)
 	m.dirty.cls[ev.TestID] = ev
 	p := m.pairs[due.key]
 	if p == nil {
@@ -806,7 +1126,21 @@ func (m *KongFingerprintMonitor) applyLocked(due kongFPMDue, ev KongFPMEvidence,
 		e.Tests++
 		e.Anomalies++
 		e.LastValidAt = start
+		prevShownCat, prevShownSwitched := "", ""
+		if e.Shown != nil {
+			prevShownCat, prevShownSwitched = e.Shown.Category, e.Shown.SwitchedTo
+		}
 		m.updateShownLocked(e, ev)
+		// D 类硬边界：确立或切换为任意非 suspect_new 显示大类（含 suspect_switch X -> Y）时，入队 category_cut，
+		// 绝不删掉此前尚未完成对账的早期事件。
+		if e.Shown != nil && e.Shown.Category != KongFPMCategorySuspectNew &&
+			(prevShownCat == "" || prevShownCat != e.Shown.Category || prevShownSwitched != e.Shown.SwitchedTo) {
+			m.pendingEvents[e.ID] = append(m.pendingEvents[e.ID], kongFPMPendingEvent{
+				kind: "category_cut", at: ev.At, trigger: ev.TestID,
+			})
+		} else if replay != nil {
+			m.enqueuePendingTestLocked(e.ID, *replay, probeUncertain, now)
+		}
 		p.NormalStreak, p.Tracking = 0, true
 	case ev.Category == KongFPMCategoryNormal && e != nil:
 		ev.EpisodeID = e.ID
@@ -814,13 +1148,19 @@ func (m *KongFingerprintMonitor) applyLocked(due kongFPMDue, ev KongFPMEvidence,
 		e.LastValidAt = start
 		p.NormalStreak++
 		if p.NormalStreak >= 2 {
+			// D 类关段：先保留此前待写队列（若有）交对账结算，再冻结终态，跳过本次正常测试本身的重判
 			m.closeEpisodeLocked(e, "recovered", now)
 			p.EpisodeID, p.NormalStreak, p.Tracking = "", 0, false
 			e = nil
+		} else if replay != nil {
+			m.enqueuePendingTestLocked(e.ID, *replay, probeUncertain, now)
 		}
 	case e != nil:
 		ev.EpisodeID = e.ID
 		e.Tests++
+		if replay != nil {
+			m.enqueuePendingTestLocked(e.ID, *replay, probeUncertain, now)
+		}
 	}
 	m.dirty.cls[ev.TestID] = ev
 	if e != nil {
@@ -935,20 +1275,546 @@ func (m *KongFingerprintMonitor) markPair(p *KongFPMPair) {
 	m.dirty.pairs[kongFPMKey{p.AccountID, p.Model}] = p
 }
 
-// flushLocked 把待写的各行按此刻的最新状态在一个事务里写库；写不成就留着，下次连同新的变化一起重写。返回是否都已写进库。
-func (m *KongFingerprintMonitor) flushLocked() bool {
-	if m.dirty.empty() {
+func (m *KongFingerprintMonitor) markInterruptedVIDLocked(ctx context.Context, vid string) {
+	if vid == "" {
+		return
+	}
+	if err := m.store.MarkInterruptedMonitorTest(ctx, vid); err != nil {
+		slog.Warn("kong fingerprint monitor: 标记单条中断测试终态失败，将延后重试", "verification_id", vid, "error", err)
+		m.pendingInterruptVIDs[vid] = true
+		return
+	}
+	delete(m.pendingInterruptVIDs, vid)
+}
+
+// resolvePendingInitsLocked 在维护周期内用共享预算核实先前开测事务结果未知的绑定（含核查期间被移出范围的对）。
+func (m *KongFingerprintMonitor) resolvePendingInitsLocked(now time.Time) {
+	if len(m.pendingInits) == 0 {
+		return
+	}
+	budgetCtx, budgetCancel := context.WithTimeout(m.ctx, kongFPMPersistTimeout)
+	defer budgetCancel()
+	for key, pi := range m.pendingInits {
+		if budgetCtx.Err() != nil {
+			break
+		}
+		exists, err := m.store.TestExists(budgetCtx, pi.vid)
+		if err != nil {
+			continue // 仍未知，继续保留，不得按不存在回退
+		}
+		delete(m.pendingInits, key)
+		p := m.pairs[key]
+		samePair := p != nil && (pi.pair == nil || p == pi.pair)
+		if exists {
+			m.markInterruptedVIDLocked(budgetCtx, pi.vid)
+			if pi.removedSlot != nil {
+				pi.removedSlot.Outcome = "interrupted"
+				m.dirty.slots[pi.removedSlot.ID] = pi.removedSlot
+			} else if samePair && pi.due.base {
+				if s := m.slots[pi.slotID]; s != nil && s.EndedAt == nil {
+					m.endSlotLocked(s, "interrupted", now)
+					m.newSlotLocked(p, pi.started.Add(m.jittered()), now)
+					m.markPair(p)
+				}
+			}
+		} else {
+			if pi.removedSlot != nil {
+				// 移出前未真正落盘：清除临时 VID 与开测时刻，保留 removed 终态
+				pi.removedSlot.VerificationID, pi.removedSlot.StartedAt = "", nil
+				if pi.removedSlot.Attempts > 0 {
+					pi.removedSlot.Attempts--
+				}
+				m.dirty.slots[pi.removedSlot.ID] = pi.removedSlot
+			} else if samePair {
+				p.LastAttemptAt = pi.prevAttempt
+				if pi.prevFanout && !p.FanoutPending {
+					p.FanoutPending, p.FanoutSince = true, pi.prevSince
+				}
+				if !p.FanoutPending {
+					p.TrackDue = pi.prevTrack
+				}
+				if pi.due.base {
+					if s := m.slots[pi.slotID]; s != nil && s.EndedAt == nil {
+						s.VerificationID, s.StartedAt = "", nil
+						if s.Attempts > 0 {
+							s.Attempts--
+						}
+						s.Attempts++
+						s.LastSkip = KongFPMSkipStateWriteFailed
+						s.DueAt = now.Add(kongFPMBusyRetry)
+						m.dirty.slots[s.ID] = s
+					}
+				}
+				if pi.due.track {
+					at := now.Add(kongFPMBusyRetry)
+					p.TrackDue = &at
+				}
+				m.markPair(p)
+			}
+		}
+	}
+}
+
+// observeIdentity 记录账号的非空上游身份；若观测到 U1 -> U2 确定切换，按业务时序将 identity_cut 入队并立即尝试原子提交。
+// 提交失败时保留待写身份与隐藏标志，绝不提前改写已持久化正式历史，也不丢弃先前的待写测试。
+func (m *KongFingerprintMonitor) observeIdentity(account *Account, now time.Time) {
+	ident := kongFPMIdentity(account)
+	if ident == "" {
+		return // 绝不被空身份覆盖
+	}
+	now = kongNormTime(now)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	prev, has := m.identities[account.ID]
+	if !has || prev == "" || !kongFPMIdentityHasPrefix(prev) {
+		m.identities[account.ID] = ident
+		m.dirty.identities[account.ID] = ident
+		return
+	}
+	if prev == ident {
+		return
+	}
+	m.identities[account.ID] = ident
+	m.dirty.identities[account.ID] = ident
+	// 先按观测时刻结算已经过期的未显示段，避免向实际已结束的段追加晚于 EndedAt 的身份硬边界。
+	m.expireUnverifiedEpisodesLocked(now)
+	trigger := now.UTC().Format(time.RFC3339Nano)
+	for _, ep := range m.episodes {
+		if ep.AccountID == account.ID && ep.EndedAt == nil {
+			m.pendingEvents[ep.ID] = append(m.pendingEvents[ep.ID], kongFPMPendingEvent{
+				kind: "identity_cut", at: now, trigger: trigger,
+			})
+			m.pendingIdentityEp[ep.ID] = true
+			m.dirty.episodes[ep.ID] = ep
+		}
+	}
+	m.reconcileOpenEpisodesLocked(m.ctx, now)
+	m.flushLocked()
+}
+
+func (m *KongFingerprintMonitor) enqueuePendingTestLocked(epID string, t KongFPMReplayTest, probeUncertain bool, at time.Time) {
+	tCopy := t
+	q := m.pendingEvents[epID]
+	for i := range q {
+		if q[i].kind == "test" && q[i].test != nil && q[i].test.VerificationID == t.VerificationID {
+			q[i] = kongFPMPendingEvent{kind: "test", at: at, test: &tCopy, probeUncertain: probeUncertain}
+			m.pendingEvents[epID] = q
+			return
+		}
+	}
+	m.pendingEvents[epID] = append(q, kongFPMPendingEvent{kind: "test", at: at, test: &tCopy, probeUncertain: probeUncertain})
+}
+
+// reconcileOpenEpisodesLocked 按 §4.1/§4.2 单一顺序在候选副本上完成全部需要核算的段对账。
+// 绝不在 SaveMonitorBatch 成功前污染已持久化正式状态；读库失败或中途换库超越时保留原状态等待重试。
+func (m *KongFingerprintMonitor) reconcileOpenEpisodesLocked(readCtx context.Context, now time.Time) {
+	now = kongNormTime(now)
+	// 先结算此时已跨过 24 小时期限的未显示段（覆盖测试收尾、身份触发与退出对账等全部入口），防止冻结后仍产生晚于 EndedAt 的换库历史。
+	m.expireUnverifiedEpisodesLocked(now)
+	bank := m.banks.Current()
+	if bank == nil {
+		return
+	}
+	if readCtx == nil {
+		readCtx = m.ctx
+	}
+	activeBaseline := kongFPMCurrentBaseline(bank)
+	if m.ready && (m.meta.BaselineSeq == 0 || m.meta.LastActiveBaseline != activeBaseline) {
+		m.meta.BaselineSeq++
+		m.meta.LastActiveBaseline = activeBaseline
+		metaCopy := m.meta
+		m.dirty.meta = &metaCopy
+	}
+	seq := m.meta.BaselineSeq
+	m.epCandidates = map[string]KongFPMEpisode{}
+	m.epBlocked = map[string]bool{}
+
+	// 整批读取共享一个受 readCtx 取消约束的总预算，避免故障时无限累积阻塞。
+	budgetCtx, budgetCancel := context.WithTimeout(readCtx, 15*time.Second)
+	defer budgetCancel()
+
+	superseded := func() bool {
+		return m.banks.Current() != bank || (m.ready && m.meta.BaselineSeq != seq)
+	}
+
+	for _, ep := range m.episodes {
+		events := m.pendingEvents[ep.ID]
+		needAlign := m.pendingRefresh[ep.ID] || m.pendingIdentityEp[ep.ID] || m.uncertainEps[ep.ID] ||
+			ep.SubversionRefreshPending ||
+			(ep.EndedAt == nil && ((ep.EvalBaseline != nil && !kongFPMBaselineEqual(ep.EvalBaseline, activeBaseline)) ||
+				(ep.EvalBaseline == nil && (ep.FamilySpan != nil || ep.Tests > 0))))
+		if !needAlign && len(events) == 0 {
+			continue
+		}
+		if superseded() {
+			m.epCandidates = map[string]KongFPMEpisode{}
+			return
+		}
+
+		// 1. 若上次本段提交结果未知（含纯刷新、纯身份截断、大类截断或普通测试），回读 DB 正式段核实实际正式起点；
+		// 仅更新细分正式起点，绝不覆盖内存中已推进的业务生命周期字段（如已触发的 stopped 关段）。
+		if m.uncertainEps[ep.ID] {
+			dbEp, err := m.store.LoadEpisode(budgetCtx, ep.ID)
+			if err != nil || superseded() {
+				if superseded() {
+					m.epCandidates = map[string]KongFPMEpisode{}
+					return
+				}
+				m.epBlocked[ep.ID] = true
+				m.pendingRefresh[ep.ID] = true
+				continue
+			}
+			if dbEp != nil {
+				m.persistedEpisodes[ep.ID] = kongFPMCloneEpisode(*dbEp)
+				// 核查待写队列中哪些事件已随该次提交落盘，跳过重复执行
+				if len(events) > 0 {
+					checkFailed := false
+					remaining := make([]kongFPMPendingEvent, 0, len(events))
+					dbCuts := map[string]bool{}
+					for _, hc := range dbEp.HardCuts {
+						dbCuts[hc.Kind+"|"+hc.TriggerVID+"|"+hc.At.UTC().Format(time.RFC3339Nano)] = true
+					}
+					for _, ev := range events {
+						switch ev.kind {
+						case "test":
+							if ev.test != nil {
+								ok, cerr := m.store.IsTestClassified(budgetCtx, ev.test.VerificationID)
+								if cerr != nil {
+									checkFailed = true
+									break
+								}
+								if ok {
+									continue
+								}
+							}
+						case "identity_cut":
+							if dbCuts["identity_changed||"+ev.at.UTC().Format(time.RFC3339Nano)] {
+								continue
+							}
+						case "category_cut":
+							if dbCuts["category_changed|"+ev.trigger+"|"+ev.at.UTC().Format(time.RFC3339Nano)] {
+								continue
+							}
+						}
+						if checkFailed {
+							break
+						}
+						remaining = append(remaining, ev)
+					}
+					if checkFailed || superseded() {
+						if superseded() {
+							m.epCandidates = map[string]KongFPMEpisode{}
+							return
+						}
+						m.epBlocked[ep.ID] = true
+						m.pendingRefresh[ep.ID] = true
+						continue
+					}
+					events = remaining
+					m.pendingEvents[ep.ID] = remaining
+				}
+			}
+		}
+
+		// 2. 若队列中存在探测持久化状态未知的测试，回读实际落盘探测；仍失败则阻塞本段提交等待重试。
+		probeErr := false
+		for i := range events {
+			if events[i].kind == "test" && events[i].test != nil && events[i].probeUncertain {
+				dbProbes, err := m.store.ListTestProbes(budgetCtx, events[i].test.VerificationID)
+				if err != nil {
+					probeErr = true
+					break
+				}
+				events[i].test.Parts = dbProbes
+				events[i].probeUncertain = false
+			}
+		}
+		if probeErr || superseded() {
+			if superseded() {
+				m.epCandidates = map[string]KongFPMEpisode{}
+				return
+			}
+			m.epBlocked[ep.ID] = true
+			m.pendingRefresh[ep.ID] = true
+			continue
+		}
+
+		// 3. 构造独立候选副本，绝不提前改写已发布的 m.episodes[ep.ID]
+		work := kongFPMCloneEpisode(*ep)
+		base, hasPersisted := m.persistedEpisodes[ep.ID]
+		if hasPersisted {
+			work.HardCuts = append([]KongFPMHardCut(nil), base.HardCuts...)
+			work.FamilySpan = kongFPMCloneFamilySpan(base.FamilySpan)
+			work.Subversion = kongFPMCloneSubversion(base.Subversion)
+			work.SubversionHistory = append([]KongFPMSubversionHistoryEntry(nil), base.SubversionHistory...)
+			if base.EvalBaseline != nil {
+				bcopy := *base.EvalBaseline
+				work.EvalBaseline = &bcopy
+			} else {
+				work.EvalBaseline = nil
+			}
+			work.EvalCutoffVID = base.EvalCutoffVID
+		} else {
+			// 首次新段尚未正式落盘：严格以空细分状态为起点，避免未持久化的候选区间产生虚假 cleared 历史
+			work.HardCuts = nil
+			work.FamilySpan = nil
+			work.Subversion = nil
+			work.SubversionHistory = nil
+			work.EvalBaseline = nil
+			work.EvalCutoffVID = ""
+		}
+
+		// 3.4 若段已关闭但仍有早期未结算事件（含队首 D 类硬边界），先在临时未关闭视图上结算全部事件再恢复冻结终态
+		savedEndedAt, savedEndReason := work.EndedAt, work.EndReason
+		if savedEndedAt != nil && len(events) > 0 {
+			work.EndedAt, work.EndReason = nil, ""
+		}
+
+		// 3.5 若队首就是非关段 D 类硬边界（identity_cut / category_cut），按 §4.2 直接截断旧区间并跳过对旧区间的过渡重判。
+		evStart := 0
+		leadingCut := false
+		for evStart < len(events) && (events[evStart].kind == "identity_cut" || events[evStart].kind == "category_cut") {
+			ev := events[evStart]
+			if ev.kind == "identity_cut" {
+				kongFPMCutEpisodeSpan(&work, ev.at, "identity_changed", ev.trigger, bank.Digest())
+				work.EvalBaseline = &activeBaseline
+			} else {
+				kongFPMCutEpisodeSpan(&work, ev.at, "category_changed", ev.trigger, bank.Digest())
+				work.EvalBaseline = &activeBaseline
+				work.EvalCutoffVID = ev.trigger
+			}
+			leadingCut = true
+			evStart++
+		}
+		tailEvents := events[evStart:]
+
+		// 4. 若已冻结且无待写事件，或已由队首 D 类截断且无后续待写事件，无需查旧区间历史
+		var persistedOnly []KongFPMReplayTest
+		if work.EndedAt == nil && (!leadingCut || len(tailEvents) > 0) {
+			cutAt := kongFPMEpisodeCutAt(&work)
+			dbTests, err := m.store.EpisodeTests(budgetCtx, ep.ID, ep.AccountID, ep.Model, cutAt)
+			if superseded() {
+				m.epCandidates = map[string]KongFPMEpisode{}
+				return
+			}
+			if err != nil {
+				slog.Warn("kong fingerprint monitor: 读取段历史测试失败，阻止提前提交并延后对齐", "episode_id", ep.ID, "error", err)
+				m.epBlocked[ep.ID] = true
+				m.pendingRefresh[ep.ID] = true
+				continue
+			}
+
+			pendingIDs := make(map[string]bool, len(tailEvents))
+			for _, ev := range tailEvents {
+				if ev.kind == "test" && ev.test != nil {
+					pendingIDs[ev.test.VerificationID] = true
+				}
+			}
+			persistedOnly = make([]KongFPMReplayTest, 0, len(dbTests))
+			for _, dt := range dbTests {
+				if !pendingIDs[dt.VerificationID] {
+					persistedOnly = append(persistedOnly, dt)
+				}
+			}
+		}
+
+		// 阶段 1：仅在未冻结且未由队首 D 类直接截断时，以已持久化证据对齐到现行基线（或补齐 eval_cutoff_vid 落后的已落盘测试）
+		alignAt := now
+		if savedEndedAt != nil {
+			alignAt = kongFPMEarlier(now, *savedEndedAt)
+		}
+		if work.EndedAt == nil && !leadingCut {
+			if work.EvalBaseline == nil {
+				if len(persistedOnly) > 0 || work.FamilySpan != nil {
+					kongFPMAlignEpisodeBaseline(&work, bank, seq, persistedOnly, alignAt)
+				} else {
+					work.EvalBaseline = &activeBaseline
+				}
+			} else if !kongFPMBaselineEqual(work.EvalBaseline, activeBaseline) {
+				kongFPMAlignEpisodeBaseline(&work, bank, seq, persistedOnly, alignAt)
+			} else if len(persistedOnly) > 0 {
+				orderedPersisted := kongFPMSortReplayTests(persistedOnly)
+				latestPersisted := orderedPersisted[len(orderedPersisted)-1]
+				if work.EvalCutoffVID != latestPersisted.VerificationID {
+					cutoffIdx := -1
+					if work.EvalCutoffVID != "" {
+						for i, pt := range orderedPersisted {
+							if pt.VerificationID == work.EvalCutoffVID {
+								cutoffIdx = i
+								break
+							}
+						}
+					}
+					if cutoffIdx >= 0 {
+						prior := make([]KongFPMReplayTest, 0, len(orderedPersisted))
+						prior = append(prior, orderedPersisted[:cutoffIdx+1]...)
+						for _, pt := range orderedPersisted[cutoffIdx+1:] {
+							at := pt.FinishedAt
+							if at.IsZero() {
+								at = pt.StartedAt
+							}
+							kongFPMApplyTestOnAlignedBaseline(&work, bank, prior, pt, at)
+							prior = append(prior, pt)
+						}
+					} else if work.FamilySpan == nil {
+						prior := make([]KongFPMReplayTest, 0, len(orderedPersisted))
+						for _, pt := range orderedPersisted {
+							if kongFPMIsHardCutExcluded(&work, pt) {
+								continue
+							}
+							at := pt.FinishedAt
+							if at.IsZero() {
+								at = pt.StartedAt
+							}
+							kongFPMApplyTestOnAlignedBaseline(&work, bank, prior, pt, at)
+							prior = append(prior, pt)
+						}
+					}
+				}
+			}
+		}
+
+		// 阶段 2：按原业务时刻顺次执行剩余待写事件（测试、身份硬边界、大类硬边界）
+		prior := append([]KongFPMReplayTest(nil), persistedOnly...)
+		for _, ev := range tailEvents {
+			switch ev.kind {
+			case "test":
+				if ev.test != nil {
+					kongFPMApplyTestOnAlignedBaseline(&work, bank, prior, *ev.test, ev.at)
+					prior = append(prior, *ev.test)
+				}
+			case "identity_cut":
+				kongFPMCutEpisodeSpan(&work, ev.at, "identity_changed", ev.trigger, bank.Digest())
+				work.EvalBaseline = &activeBaseline
+			case "category_cut":
+				kongFPMCutEpisodeSpan(&work, ev.at, "category_changed", ev.trigger, bank.Digest())
+				work.EvalBaseline = &activeBaseline
+				work.EvalCutoffVID = ev.trigger
+			}
+		}
+		if savedEndedAt != nil {
+			work.EndedAt, work.EndReason = savedEndedAt, savedEndReason
+		}
+		work.SubversionPending = false
+		work.SubversionRefreshPending = false
+		m.epCandidates[ep.ID] = work
+		m.dirty.episodes[ep.ID] = ep
+	}
+	if superseded() {
+		m.epCandidates = map[string]KongFPMEpisode{}
+	}
+}
+
+func kongFPMCloneFamilySpan(s *KongFPMFamilySpan) *KongFPMFamilySpan {
+	if s == nil {
+		return nil
+	}
+	cp := *s
+	cp.LastConfirmed = kongFPMCopyLastConfirmed(s.LastConfirmed)
+	return &cp
+}
+
+func kongFPMCloneSubversion(s *KongFPMSubversionSnapshot) *KongFPMSubversionSnapshot {
+	if s == nil {
+		return nil
+	}
+	cp := *s
+	if s.Member != nil {
+		m := *s.Member
+		cp.Member = &m
+	}
+	if s.WindowLatestAt != nil {
+		t := *s.WindowLatestAt
+		cp.WindowLatestAt = &t
+	}
+	cp.LastConfirmed = kongFPMCopyLastConfirmed(s.LastConfirmed)
+	if len(s.Support) > 0 {
+		cp.Support = make(map[string]float64, len(s.Support))
+		for k, v := range s.Support {
+			cp.Support[k] = v
+		}
+	}
+	return &cp
+}
+
+func kongFPMCloneEpisode(e KongFPMEpisode) KongFPMEpisode {
+	cp := e
+	cp.HardCuts = append([]KongFPMHardCut(nil), e.HardCuts...)
+	cp.FamilySpan = kongFPMCloneFamilySpan(e.FamilySpan)
+	cp.Subversion = kongFPMCloneSubversion(e.Subversion)
+	cp.SubversionHistory = append([]KongFPMSubversionHistoryEntry{}, e.SubversionHistory...)
+	if e.EvalBaseline != nil {
+		b := *e.EvalBaseline
+		cp.EvalBaseline = &b
+	}
+	return cp
+}
+
+// flushBlockedLocked 判断当前是否存在未核实开测、读库阻塞段、或尚未产出已核实候选的待对账/提交未知段。
+// 巡测保持单一原子事务提交契约：存在任一未就绪依赖时整批暂缓提交，杜绝跨实体（扩散、身份、移出、核查）事务拆分。
+func (m *KongFingerprintMonitor) flushBlockedLocked() bool {
+	if len(m.pendingInits) > 0 || len(m.epBlocked) > 0 {
 		return true
 	}
-	b := &KongFPMBatch{Classifications: map[string]KongFPMEvidence{}}
+	for epID := range m.uncertainEps {
+		if _, hasCand := m.epCandidates[epID]; !hasCand {
+			return true
+		}
+	}
+	for epID, evs := range m.pendingEvents {
+		if len(evs) > 0 {
+			if _, hasCand := m.epCandidates[epID]; !hasCand {
+				return true
+			}
+		}
+	}
+	for epID := range m.dirty.episodes {
+		if m.pendingRefresh[epID] || m.pendingIdentityEp[epID] {
+			if _, hasCand := m.epCandidates[epID]; !hasCand {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// flushLocked 把待写的各行按此刻的最新状态在一个事务里写库；写不成就留着，下次连同新的变化一起重写。返回是否都已写进库。
+func (m *KongFingerprintMonitor) flushLocked() bool {
+	return m.flushWithInitLocked(nil)
+}
+
+func (m *KongFingerprintMonitor) flushWithInitLocked(initTest *KongFingerprintTestRecord) bool {
+	if m.dirty.empty() && initTest == nil {
+		return true
+	}
+	if m.flushBlockedLocked() {
+		return false
+	}
+
+	b := &KongFPMBatch{
+		Pairs:           make([]KongFPMPair, 0, len(m.dirty.pairs)),
+		Slots:           make([]KongFPMSlot, 0, len(m.dirty.slots)),
+		Episodes:        make([]KongFPMEpisode, 0, len(m.dirty.episodes)),
+		Reads:           make([]KongFPMRead, 0, len(m.dirty.reads)),
+		Classifications: make(map[string]KongFPMEvidence, len(m.dirty.cls)),
+		Identities:      make(map[int64]string, len(m.dirty.identities)),
+		InitTest:        initTest,
+		FinishTests:     make([]*KongFingerprintTestRecord, 0, len(m.dirty.finishTests)),
+	}
 	for _, p := range m.dirty.pairs {
 		b.Pairs = append(b.Pairs, *p)
 	}
 	for _, s := range m.dirty.slots {
 		b.Slots = append(b.Slots, *s)
 	}
-	for _, e := range m.dirty.episodes {
-		b.Episodes = append(b.Episodes, *e)
+	flushedEpisodes := make([]string, 0, len(m.dirty.episodes))
+	for id, e := range m.dirty.episodes {
+		if cand, ok := m.epCandidates[id]; ok {
+			b.Episodes = append(b.Episodes, kongFPMCloneEpisode(cand))
+		} else {
+			b.Episodes = append(b.Episodes, kongFPMCloneEpisode(*e))
+		}
+		flushedEpisodes = append(flushedEpisodes, id)
 	}
 	for _, r := range m.dirty.reads {
 		b.Reads = append(b.Reads, *r)
@@ -956,24 +1822,93 @@ func (m *KongFingerprintMonitor) flushLocked() bool {
 	for id, ev := range m.dirty.cls {
 		b.Classifications[id] = ev
 	}
+	flushedMeta := false
+	if m.dirty.meta != nil && m.metaLoaded {
+		mc := *m.dirty.meta
+		b.Meta = &mc
+		flushedMeta = true
+	}
+	for accID, ident := range m.dirty.identities {
+		b.Identities[accID] = ident
+	}
+	for _, rec := range m.dirty.finishTests {
+		if rec != nil {
+			rc := *rec
+			b.FinishTests = append(b.FinishTests, &rc)
+		}
+	}
+	if len(b.Pairs)+len(b.Slots)+len(b.Episodes)+len(b.Reads)+len(b.Classifications)+len(b.Identities)+len(b.FinishTests) == 0 &&
+		b.Meta == nil && b.InitTest == nil {
+		return true
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), kongFPMPersistTimeout)
 	defer cancel()
 	if err := m.store.SaveMonitorBatch(ctx, b); err != nil {
-		slog.Warn("kong fingerprint monitor: 写巡测状态失败，稍后按最新状态重写", "error", err,
+		slog.Warn("kong fingerprint monitor: 写巡测状态失败，保留已持久化正式状态并稍后重试", "error", err,
 			"pairs", len(b.Pairs), "slots", len(b.Slots), "episodes", len(b.Episodes))
+		for _, epID := range flushedEpisodes {
+			m.uncertainEps[epID] = true
+			if _, hasCand := m.epCandidates[epID]; hasCand {
+				m.pendingRefresh[epID] = true
+			}
+		}
+		m.epCandidates = map[string]KongFPMEpisode{}
 		return false
 	}
+	// 持久化成功：将候选正式晋升进 m.episodes 与 m.persistedEpisodes，整体清空 dirty 并清除对应待写标记与队列
+	for _, epID := range flushedEpisodes {
+		if cand, ok := m.epCandidates[epID]; ok {
+			if ep := m.episodes[epID]; ep != nil {
+				*ep = kongFPMCloneEpisode(cand)
+			}
+			m.persistedEpisodes[epID] = kongFPMCloneEpisode(cand)
+		} else if ep := m.episodes[epID]; ep != nil {
+			m.persistedEpisodes[epID] = kongFPMCloneEpisode(*ep)
+		}
+		delete(m.pendingEvents, epID)
+		delete(m.pendingRefresh, epID)
+		delete(m.pendingIdentityEp, epID)
+		delete(m.uncertainEps, epID)
+	}
+	savedMeta := m.dirty.meta
 	m.dirty = newKongFPMDirty()
+	if !flushedMeta {
+		m.dirty.meta = savedMeta
+	}
+	m.epCandidates = map[string]KongFPMEpisode{}
 	return true
 }
 
 // Status 是状态接口的内容（读内存）；指纹库一块由 handler 补上。
 func (m *KongFingerprintMonitor) Status() KongFPMStatus {
+	var bank *KongFingerprintBank
+	if m != nil && m.banks != nil {
+		bank = m.banks.Current()
+	}
+	return m.StatusForBank(bank)
+}
+
+// StatusForBank 按调用方固定的现行库快照生成巡测状态，保证 /monitor 响应内全部段与 library 块同属同一基线。
+func (m *KongFingerprintMonitor) StatusForBank(activeBank *KongFingerprintBank) KongFPMStatus {
+	st, _ := m.StatusForBankWithSeq(activeBank, 0)
+	return st
+}
+
+// StatusForBankWithSeq 在校验世代号未落后于巡测已生效世代的前提下返回巡测状态；若巡测已推进到更新世代则返回 aligned=false 供调用方重试快照。
+func (m *KongFingerprintMonitor) StatusForBankWithSeq(activeBank *KongFingerprintBank, expectedSeq int64) (KongFPMStatus, bool) {
 	if m == nil {
-		return KongFPMStatus{GeneratedAt: time.Now().UTC(), Accounts: []KongFPMAccountStatus{}, Recent: []KongFPMEvent{}}
+		return KongFPMStatus{GeneratedAt: time.Now().UTC(), Accounts: []KongFPMAccountStatus{}, Recent: []KongFPMEvent{}}, true
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if expectedSeq > 0 && m.metaLoaded && m.meta.BaselineSeq > expectedSeq {
+		return KongFPMStatus{}, false
+	}
+	if activeBank == nil && m.banks != nil {
+		activeBank = m.banks.Current()
+	}
+	activeBaseline := kongFPMCurrentBaseline(activeBank)
 	now := m.now()
 	recent := m.cfg.Interval + time.Hour
 	st := KongFPMStatus{
@@ -1005,8 +1940,24 @@ func (m *KongFingerprintMonitor) Status() KongFPMStatus {
 			st.Coverage.Skipping[ps.SkipReason]++
 		}
 		if e := m.episodes[p.EpisodeID]; e != nil && e.EndedAt == nil {
-			ep := *e
-			ps.Episode = &ep
+			ep := kongFPMCloneEpisode(*e)
+			// 细分正式历史与书签严格取自已持久化正式状态，避免未落库变更提前对外泄露
+			if persisted, ok := m.persistedEpisodes[e.ID]; ok {
+				ep.FamilySpan = kongFPMCloneFamilySpan(persisted.FamilySpan)
+				ep.Subversion = kongFPMCloneSubversion(persisted.Subversion)
+				ep.SubversionHistory = append([]KongFPMSubversionHistoryEntry{}, persisted.SubversionHistory...)
+				if persisted.EvalBaseline != nil {
+					bc := *persisted.EvalBaseline
+					ep.EvalBaseline = &bc
+				} else {
+					ep.EvalBaseline = nil
+				}
+			} else {
+				ep.FamilySpan = nil
+				ep.Subversion = nil
+				ep.SubversionHistory = []KongFPMSubversionHistoryEntry{}
+				ep.EvalBaseline = nil
+			}
 			ps.Stale = now.Sub(e.LastValidAt) >= kongFPMStopTracking
 			if e.Shown != nil {
 				ps.State, ps.Shown, ps.ShownAt = "shown", e.Shown, e.ShownAt
@@ -1018,6 +1969,27 @@ func (m *KongFingerprintMonitor) Status() KongFPMStatus {
 					st.Coverage.WatchingStale++
 				}
 			}
+			// 读路径守卫与页面展示门控（§3.2、§4.3）：任何待写/待刷新/身份待落盘/基线未对齐期间隐藏活动 subversion 与活动 family_span 并置 pending=true
+			refreshPending := m.pendingRefresh[e.ID] || m.epBlocked[e.ID] || m.uncertainEps[e.ID] || ep.SubversionRefreshPending
+			unaligned := refreshPending || m.pendingIdentityEp[e.ID] || len(m.pendingEvents[e.ID]) > 0 ||
+				ep.SubversionPending ||
+				(ep.EvalBaseline != nil && !kongFPMBaselineEqual(ep.EvalBaseline, activeBaseline))
+			ep.SubversionRefreshPending = refreshPending
+			if unaligned {
+				ep.Subversion = nil
+				ep.FamilySpan = nil
+				ep.SubversionPending = true
+			} else if ps.State != "shown" || ep.Shown == nil || ep.Shown.Category != KongFPMCategorySuspectNew ||
+				ep.FamilySpan == nil || activeBank == nil {
+				ep.Subversion = nil
+				ep.SubversionPending = false
+			} else if _, hasFam := activeBank.UnreleasedFamily(ep.FamilySpan.Family); !hasFam {
+				ep.Subversion = nil
+				ep.SubversionPending = false
+			} else {
+				ep.SubversionPending = false
+			}
+			ps.Episode = &ep
 		}
 		a := byAccount[p.AccountID]
 		if a == nil {
@@ -1032,7 +2004,7 @@ func (m *KongFingerprintMonitor) Status() KongFPMStatus {
 	}
 	sort.Slice(st.Accounts, func(i, j int) bool { return st.Accounts[i].AccountID < st.Accounts[j].AccountID })
 	st.Recent = m.recentEventsLocked(now)
-	return st
+	return st, true
 }
 
 // recentEventsLocked 是最近 3 天显示过的段的事件，各按自己的时刻筛选，新的在前。
@@ -1067,6 +2039,23 @@ func (m *KongFingerprintMonitor) recentEventsLocked(now time.Time) []KongFPMEven
 			last := *e.Shown
 			ev.Kind, ev.At, ev.Shown, ev.EndReason = "ended", *e.EndedAt, &last, e.EndReason
 			out = append(out, ev)
+		}
+		// 细分切换事件严格取自已持久化正式历史，避免未落库切换提前对外发布
+		if persisted, ok := m.persistedEpisodes[e.ID]; ok {
+			for _, sh := range persisted.SubversionHistory {
+				if sh.Kind != "observed_switch" || !within(sh.At) {
+					continue
+				}
+				ev := base
+				ev.Kind, ev.At = "subversion_switch", sh.At
+				ev.Subversion = &KongFPMSubversionSwitchEvent{
+					Family:     sh.Family,
+					From:       sh.From,
+					To:         sh.To,
+					BankDigest: sh.BankDigest,
+				}
+				out = append(out, ev)
+			}
 		}
 	}
 	// 同一时刻的（例如移出一个模型时一起结束的段）按账号、模型、事件排，页面每次看到的先后一样。

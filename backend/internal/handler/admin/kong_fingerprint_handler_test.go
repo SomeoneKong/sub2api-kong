@@ -238,3 +238,72 @@ func TestKongDowngradeGuardStateFollowsBank(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, code)
 	require.Contains(t, out["message"], "gpt-6.2-astra")
 }
+
+type kongFPRecordsStub struct {
+	lastFilter service.KongFPRecordFilter
+	records    []service.KongFPRecord
+}
+
+func (s *kongFPRecordsStub) ListFingerprintRecords(_ context.Context, f service.KongFPRecordFilter) ([]service.KongFPRecord, error) {
+	s.lastFilter = f
+	return s.records, nil
+}
+
+func (s *kongFPRecordsStub) ListMonitorSlots(context.Context, time.Time, time.Time) ([]service.KongFPMSlot, error) {
+	return nil, nil
+}
+
+func (s *kongFPRecordsStub) ListMonitorEpisodes(context.Context, time.Time, time.Time) ([]service.KongFPMEpisode, error) {
+	return nil, nil
+}
+
+func TestKongFingerprintRecordsIDsValidation(t *testing.T) {
+	stub := &kongFPRecordsStub{
+		records: []service.KongFPRecord{{VerificationID: "11111111-1111-1111-1111-111111111111"}},
+	}
+	h := NewKongFingerprintHandler(nil)
+	h.records = stub
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/records", h.Records)
+	get := func(q string) (int, map[string]any) {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/records"+q, nil))
+		var out map[string]any
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
+		return w.Code, out
+	}
+
+	// 空 ids 或纯逗号返回 400，不得退回普通分页
+	for _, q := range []string{"?ids=", "?ids=,,", "?ids=%20,%20"} {
+		code, _ := get(q)
+		require.Equal(t, http.StatusBadRequest, code, q)
+	}
+	// 非法 UUID 返回 400
+	code, _ := get("?ids=not-a-uuid")
+	require.Equal(t, http.StatusBadRequest, code)
+	// limit 小于去重后 ids 数量返回 400，防止静默截断
+	code, _ = get("?ids=11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222&limit=1")
+	require.Equal(t, http.StatusBadRequest, code)
+	// 同时传游标与 ids 返回 400
+	code, _ = get("?ids=11111111-1111-1111-1111-111111111111&after_started=2026-12-20T00:00:00Z&after_id=11111111-1111-1111-1111-111111111111")
+	require.Equal(t, http.StatusBadRequest, code)
+
+	// 大小写 UUID 规范化与去重，且不返回 next
+	code, out := get("?ids=11111111-1111-1111-1111-111111111111,11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222")
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, []string{"11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"}, stub.lastFilter.IDs)
+	require.Equal(t, 2, stub.lastFilter.Limit)
+	require.Nil(t, out["data"].(map[string]any)["next"])
+
+	// 重复 ids 键应合并去重
+	code, _ = get("?ids=11111111-1111-1111-1111-111111111111&ids=22222222-2222-2222-2222-222222222222")
+	require.Equal(t, http.StatusOK, code)
+	require.Equal(t, []string{"11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"}, stub.lastFilter.IDs)
+
+	// 非法转义或分号查询串返回 400，不得静默退回普通分页
+	for _, q := range []string{"?ids=%ZZ", "?ids=11111111-1111-1111-1111-111111111111;limit=5"} {
+		code, _ = get(q)
+		require.Equal(t, http.StatusBadRequest, code, q)
+	}
+}

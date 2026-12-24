@@ -42,10 +42,51 @@ type kongFPGoldenDecisionRow struct {
 	Pair    map[string]float64   `json:"pair"`
 }
 
+type kongFPGoldenFamilyWindowRow struct {
+	Name      string               `json:"name"`
+	Parts     []map[string]float64 `json:"parts"`
+	Deltas    []map[string]float64 `json:"deltas"`
+	State     string               `json:"state"`
+	Member    string               `json:"member"`
+	PartCount int                  `json:"part_count"`
+	Support   map[string]float64   `json:"support"`
+}
+
+type kongFPGoldenFamilySection struct {
+	Models             []string                         `json:"models"`
+	Unreleased         []string                         `json:"unreleased"`
+	UnreleasedFamilies map[string]KongFPUnreleasedFamily `json:"unreleased_families"`
+	Decisions          []kongFPGoldenDecisionRow        `json:"decisions"`
+	Windows            []kongFPGoldenFamilyWindowRow    `json:"windows"`
+}
+
+type kongFPGoldenNoFamilyTie struct {
+	Name          string             `json:"name"`
+	Scores        map[string]float64 `json:"scores"`
+	ExpectedOrder []string           `json:"expected_order"`
+	ExpectedTop   string             `json:"expected_top"`
+	Level1        map[string]float64 `json:"level1"`
+}
+
+type kongFPGoldenTimeoutReportedMismatch struct {
+	Name                  string `json:"name"`
+	Target                string `json:"target"`
+	Execution             string `json:"execution"`
+	EndReason             string `json:"end_reason"`
+	ReportedModel         string `json:"reported_model"`
+	ExpectedReportedKind  string `json:"expected_reported_kind"`
+	ExpectedReportedModel string `json:"expected_reported_model"`
+	ExpectedCategory      string `json:"expected_category"`
+	ExpectedSwitchedTo    string `json:"expected_switched_to"`
+}
+
 type kongFPGoldenFile struct {
-	BankSHA256 string                    `json:"bank_sha256"`
-	Answers    []kongFPGoldenAnswerRow   `json:"answers"`
-	Decisions  []kongFPGoldenDecisionRow `json:"decisions"`
+	BankSHA256              string                               `json:"bank_sha256"`
+	Answers                 []kongFPGoldenAnswerRow              `json:"answers"`
+	Decisions               []kongFPGoldenDecisionRow            `json:"decisions"`
+	NoFamilyTie             *kongFPGoldenNoFamilyTie             `json:"no_family_tie"`
+	TimeoutReportedMismatch *kongFPGoldenTimeoutReportedMismatch `json:"timeout_reported_mismatch"`
+	FamilyGolden            *kongFPGoldenFamilySection           `json:"family_golden"`
 }
 
 var (
@@ -195,6 +236,184 @@ func TestKongFingerprintTextGoldenDecisions(t *testing.T) {
 			}
 			kongFPCloseMaps(t, "第二层", pair, d.Pair)
 		})
+	}
+}
+
+// 未发布家族单轮早停与多份无状态滑窗校准：与 Python export_golden.py 误差锁死在 1e-9 以内。
+func TestKongFingerprintTextGoldenFamilies(t *testing.T) {
+	golden := kongFPLoadGolden(t)
+	if golden.FamilyGolden == nil {
+		t.Fatalf("golden 缺少 family_golden")
+	}
+	fg := golden.FamilyGolden
+	base := kongFPTestBank(t)
+	famNames := make([]string, 0, len(fg.UnreleasedFamilies))
+	famByMember := make(map[string]string)
+	for fname, cfg := range fg.UnreleasedFamilies {
+		famNames = append(famNames, fname)
+		for _, m := range cfg.Members {
+			famByMember[m] = fname
+		}
+	}
+	sort.Strings(famNames)
+	bank := &KongFingerprintBank{
+		Models:             fg.Models,
+		Challenge:          base.Challenge,
+		Group:              base.Group,
+		unreleased:         fg.Unreleased,
+		unreleasedFamilies: fg.UnreleasedFamilies,
+		familyNames:        famNames,
+		familyByMember:     famByMember,
+		sections:           base.sections,
+		tau:                base.tau,
+		beta1:              base.beta1,
+		pairW:              base.pairW,
+		pairM:              base.pairM,
+		pairCap:            base.pairCap,
+		maxParts:           base.maxParts,
+		pairMinPts:         base.pairMinPts,
+	}
+	group := bank.GroupClass()
+	toGo := func(class string) string {
+		if class == "group" {
+			return group
+		}
+		return class
+	}
+	for _, d := range fg.Decisions {
+		t.Run("decision/"+d.Name, func(t *testing.T) {
+			// 对多份序列检查真前缀确实未提前早停，保证序列在真实测试器中可达
+			for prefix := 1; prefix < len(d.Parts); prefix++ {
+				pre := bank.Decide(d.Parts[:prefix], prefix, d.Target)
+				if pre.Verdict != "" {
+					t.Fatalf("前缀 %d 份即提前收尾（%s/%s），序列不可达", prefix, pre.Verdict, pre.Reason)
+				}
+			}
+			got := bank.Decide(d.Parts, d.Rounds, d.Target)
+			if got.Verdict != d.Verdict || got.Reason != d.Reason || got.Decided != toGo(d.Decided) {
+				t.Fatalf("判定 = %q/%q/%q，期望 %q/%q/%q", got.Verdict, got.Reason, got.Decided, d.Verdict, d.Reason, toGo(d.Decided))
+			}
+			level1 := map[string]float64{}
+			for _, c := range got.Level1 {
+				level1[c.Class] = c.Probability
+			}
+			want1 := map[string]float64{}
+			for k, v := range d.Level1 {
+				want1[toGo(k)] = v
+			}
+			kongFPCloseMaps(t, "第一层", level1, want1)
+			pair := map[string]float64{}
+			for _, c := range got.Pair {
+				pair[c.Class] = c.Probability
+			}
+			wantPair := d.Pair
+			if wantPair == nil {
+				wantPair = map[string]float64{}
+			}
+			kongFPCloseMaps(t, "第二层", pair, wantPair)
+		})
+	}
+	for _, w := range fg.Windows {
+		t.Run("window/"+w.Name, func(t *testing.T) {
+			for i, part := range w.Parts {
+				gotD, ok := bank.FamilyDelta("sol-gray", part)
+				if !ok {
+					t.Fatalf("part %d FamilyDelta 返回 false", i)
+				}
+				kongFPCloseMaps(t, "FamilyDelta", gotD, w.Deltas[i])
+			}
+			state, member, support, ok := bank.FamilyWindowState("sol-gray", w.Parts)
+			if !ok {
+				t.Fatalf("FamilyWindowState 返回 false")
+			}
+			if len(w.Parts) != w.PartCount {
+				t.Fatalf("part_count = %d，期望 %d", len(w.Parts), w.PartCount)
+			}
+			if state != w.State || member != w.Member {
+				t.Fatalf("滑窗结果 = %q/%q，期望 %q/%q", state, member, w.State, w.Member)
+			}
+			kongFPCloseMaps(t, "滑窗支持度", support, w.Support)
+		})
+	}
+
+	// 无家族并列排序与超时带冲突回报名 Golden 契约（独立关闭家族聚合的视图校验无家族并列）
+	if golden.NoFamilyTie == nil {
+		t.Fatalf("golden 缺少 no_family_tie")
+	}
+	nft := golden.NoFamilyTie
+	noFamBase := *base
+	noFamBase.unreleasedFamilies = nil
+	noFamBase.familyNames = nil
+	noFamBase.familyByMember = nil
+	gotNFT := noFamBase.level1(nft.Scores)
+	if len(gotNFT) != len(nft.ExpectedOrder) {
+		t.Fatalf("no_family_tie 长度 = %d，期望 %d", len(gotNFT), len(nft.ExpectedOrder))
+	}
+	gotOrder := make([]string, len(gotNFT))
+	gotNFTMap := make(map[string]float64, len(gotNFT))
+	for i, c := range gotNFT {
+		gotOrder[i] = c.Class
+		gotNFTMap[c.Class] = c.Probability
+	}
+	wantOrder := make([]string, len(nft.ExpectedOrder))
+	wantNFTMap := make(map[string]float64, len(nft.Level1))
+	for i, cls := range nft.ExpectedOrder {
+		if cls == "group" {
+			wantOrder[i] = noFamBase.GroupClass()
+		} else {
+			wantOrder[i] = cls
+		}
+	}
+	for k, v := range nft.Level1 {
+		if k == "group" {
+			wantNFTMap[noFamBase.GroupClass()] = v
+		} else {
+			wantNFTMap[k] = v
+		}
+	}
+	if !reflect.DeepEqual(gotOrder, wantOrder) || gotOrder[0] != nft.ExpectedTop {
+		t.Fatalf("no_family_tie 顺序 = %v，期望 %v（top=%s）", gotOrder, wantOrder, nft.ExpectedTop)
+	}
+	if top := kongTextTop(gotNFT).Class; top != nft.ExpectedTop {
+		t.Fatalf("kongTextTop 并列胜者 = %q，期望 %q", top, nft.ExpectedTop)
+	}
+	if attr := noFamBase.PartAttribution(nft.Scores); attr != nft.ExpectedTop {
+		t.Fatalf("PartAttribution 并列胜者 = %q，期望 %q", attr, nft.ExpectedTop)
+	}
+	kongFPCloseMaps(t, "no_family_tie", gotNFTMap, wantNFTMap)
+
+	if golden.TimeoutReportedMismatch == nil {
+		t.Fatalf("golden 缺少 timeout_reported_mismatch")
+	}
+	trm := golden.TimeoutReportedMismatch
+	ev := kongFPMClassify(base, KongFPMTestFacts{
+		Target:    trm.Target,
+		Execution: trm.Execution,
+		EndReason: trm.EndReason,
+		Threshold: 0.10,
+		Parts:     []KongFingerprintRunPart{{ReportedModel: trm.ReportedModel}},
+	})
+	if ev.Category != trm.ExpectedCategory || ev.SwitchedTo != trm.ExpectedSwitchedTo {
+		t.Fatalf("timeout_reported_mismatch(原探测) = %s/%s，期望 %s/%s", ev.Category, ev.SwitchedTo, trm.ExpectedCategory, trm.ExpectedSwitchedTo)
+	}
+	// V3 权威收尾摘要分支（探测写失败缺失时仅凭 completion_summary 恢复大类与切换目标）
+	evV3 := kongFPMClassify(base, KongFPMTestFacts{
+		Target:      trm.Target,
+		Execution:   trm.Execution,
+		EndReason:   trm.EndReason,
+		RuleVersion: "3",
+		Threshold:   0.10,
+		CompletionSummary: &KongFPCompletionSummary{
+			ValidPartCount: 0,
+			ReportedMismatch: &KongFPReportedMismatchSummary{
+				Raw:   trm.ReportedModel,
+				Kind:  trm.ExpectedReportedKind,
+				Model: trm.ExpectedReportedModel,
+			},
+		},
+	})
+	if evV3.Category != trm.ExpectedCategory || evV3.SwitchedTo != trm.ExpectedSwitchedTo {
+		t.Fatalf("timeout_reported_mismatch(v3摘要) = %s/%s，期望 %s/%s", evV3.Category, evV3.SwitchedTo, trm.ExpectedCategory, trm.ExpectedSwitchedTo)
 	}
 }
 

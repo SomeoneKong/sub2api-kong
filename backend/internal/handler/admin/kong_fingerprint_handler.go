@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // 账号指纹测试的管理端点（fork 专有，设计见 DESIGN-openai-fingerprint-test.md）。
@@ -213,19 +216,39 @@ func (h *KongFingerprintHandler) BankReload(c *gin.Context) {
 }
 
 // MonitorStatus 返回指纹巡测的状态（设计见 DESIGN-openai-fingerprint-monitor.md §5），连同指纹库一块（巡测没开时照样有）。
+// 两者绑定同一时刻的现行库快照，避免并发换库导致段状态与 library 块跨库混发。
 // GET /api/v1/admin/kong/fingerprint/monitor
 func (h *KongFingerprintHandler) MonitorStatus(c *gin.Context) {
 	var st service.KongFPMStatus
+	var libStatus *service.KongFPBankStatus
 	if h == nil || h.monitor == nil {
+		if h != nil && h.tester != nil {
+			_, lib := h.tester.Banks().Snapshot()
+			libStatus = &lib
+		}
 		st = service.KongFPMStatus{GeneratedAt: time.Now().UTC(), Accounts: []service.KongFPMAccountStatus{},
 			Recent: []service.KongFPMEvent{}}
+	} else if h.tester == nil {
+		st = h.monitor.StatusForBank(nil)
 	} else {
-		st = h.monitor.Status()
+		aligned := false
+		for attempt := 0; attempt < 3; attempt++ {
+			bank, lib := h.tester.Banks().Snapshot()
+			cand, ok := h.monitor.StatusForBankWithSeq(bank, lib.BaselineSeq)
+			if ok {
+				st = cand
+				libCopy := lib
+				libStatus = &libCopy
+				aligned = true
+				break
+			}
+		}
+		if !aligned {
+			response.Error(c, http.StatusServiceUnavailable, "指纹库正在切换，请重试")
+			return
+		}
 	}
-	if h != nil && h.tester != nil {
-		lib := h.tester.Banks().Status()
-		st.Library = &lib
-	}
+	st.Library = libStatus
 	response.Success(c, st)
 }
 
@@ -237,9 +260,14 @@ func (h *KongFingerprintHandler) Records(c *gin.Context) {
 		response.Error(c, http.StatusServiceUnavailable, "测试记录不可用")
 		return
 	}
-	f := service.KongFPRecordFilter{Origin: c.Query("origin"), Model: c.Query("model"), AfterID: c.Query("after_id"),
+	queryVals, qErr := url.ParseQuery(c.Request.URL.RawQuery)
+	if qErr != nil {
+		response.BadRequest(c, "查询参数格式不合法")
+		return
+	}
+	f := service.KongFPRecordFilter{Origin: queryVals.Get("origin"), Model: queryVals.Get("model"), AfterID: queryVals.Get("after_id"),
 		Limit: service.KongFPRecordsDefaultLimit}
-	if v := c.Query("account_id"); v != "" {
+	if v := queryVals.Get("account_id"); v != "" {
 		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || id <= 0 {
 			response.BadRequest(c, "account_id 不合法")
@@ -247,7 +275,57 @@ func (h *KongFingerprintHandler) Records(c *gin.Context) {
 		}
 		f.AccountID = id
 	}
-	if v := c.Query("after_started"); v != "" || f.AfterID != "" {
+	limitExplicit := false
+	if v := queryVals.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			response.BadRequest(c, "limit 不合法")
+			return
+		}
+		f.Limit = min(n, service.KongFPRecordsMaxLimit)
+		limitExplicit = true
+	}
+	if idVals, hasIDs := queryVals["ids"]; hasIDs {
+		seen := make(map[string]bool)
+		for _, rawVal := range idVals {
+			for _, raw := range strings.Split(rawVal, ",") {
+				id := strings.TrimSpace(raw)
+				if id == "" {
+					continue
+				}
+				parsed, err := uuid.Parse(id)
+				if err != nil {
+					response.BadRequest(c, "ids 包含非法 UUID")
+					return
+				}
+				norm := parsed.String()
+				if !seen[norm] {
+					seen[norm] = true
+					f.IDs = append(f.IDs, norm)
+				}
+			}
+		}
+		if len(f.IDs) == 0 {
+			response.BadRequest(c, "ids 不能为空")
+			return
+		}
+		if len(f.IDs) > service.KongFPRecordsMaxLimit {
+			response.BadRequest(c, fmt.Sprintf("ids 数量不能超过 %d", service.KongFPRecordsMaxLimit))
+			return
+		}
+		if limitExplicit && f.Limit < len(f.IDs) {
+			response.BadRequest(c, "按 ids 回查时 limit 不能小于去重后的 ids 数量")
+			return
+		}
+		if !limitExplicit {
+			f.Limit = len(f.IDs)
+		}
+	}
+	if v := queryVals.Get("after_started"); v != "" || f.AfterID != "" {
+		if len(f.IDs) > 0 {
+			response.BadRequest(c, "按 ids 回查时不能同时传 after_started / after_id")
+			return
+		}
 		t, err := time.Parse(time.RFC3339Nano, v)
 		if err != nil || f.AfterID == "" {
 			response.BadRequest(c, "after_started（RFC3339 时刻）与 after_id 要一起给，取上一页 next 里的两个值")
@@ -255,23 +333,17 @@ func (h *KongFingerprintHandler) Records(c *gin.Context) {
 		}
 		f.AfterStarted = t
 	}
-	if v := c.Query("limit"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n <= 0 {
-			response.BadRequest(c, "limit 不合法")
-			return
-		}
-		f.Limit = min(n, service.KongFPRecordsMaxLimit)
-	}
 	records, err := h.records.ListFingerprintRecords(c.Request.Context(), f)
 	if err != nil {
 		response.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
 	out := gin.H{"records": records}
-	if n := len(records); n > 0 && n >= f.Limit {
-		last := records[n-1]
-		out["next"] = gin.H{"after_started": last.StartedAt.UTC().Format(time.RFC3339Nano), "after_id": last.VerificationID}
+	if len(f.IDs) == 0 {
+		if n := len(records); n > 0 && n >= f.Limit {
+			last := records[n-1]
+			out["next"] = gin.H{"after_started": last.StartedAt.UTC().Format(time.RFC3339Nano), "after_id": last.VerificationID}
+		}
 	}
 	response.Success(c, out)
 }
@@ -295,4 +367,25 @@ func (h *KongFingerprintHandler) MonitorSlots(c *gin.Context) {
 		return
 	}
 	response.Success(c, gin.H{"slots": slots})
+}
+
+// MonitorEpisodes 返回起止区间与 [since, until) 相交的全部异常段（不限 3 天，含 hard_cuts、终态 subversion 与 subversion_history）。
+// GET /api/v1/admin/kong/fingerprint/monitor/episodes?since=&until=
+func (h *KongFingerprintHandler) MonitorEpisodes(c *gin.Context) {
+	if h == nil || h.records == nil {
+		response.Error(c, http.StatusServiceUnavailable, "测试记录不可用")
+		return
+	}
+	since, err1 := time.Parse(time.RFC3339Nano, c.Query("since"))
+	until, err2 := time.Parse(time.RFC3339Nano, c.Query("until"))
+	if err1 != nil || err2 != nil || !since.Before(until) {
+		response.BadRequest(c, "since、until 要是 RFC3339 时刻，且 since 早于 until")
+		return
+	}
+	episodes, err := h.records.ListMonitorEpisodes(c.Request.Context(), since, until)
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(c, gin.H{"episodes": episodes})
 }

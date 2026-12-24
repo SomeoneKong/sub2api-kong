@@ -3,6 +3,7 @@ package service
 import (
 	"math"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -181,8 +182,8 @@ type kongTextClassProb struct {
 	Probability float64
 }
 
-// level1 是第一层：softmax(β1 × 得分)，难分的一对合并成一类、概率相加。
-// 顺序固定为组外模型按库里的顺序在前、合并的那一类在最后，并列时取靠前的。
+// level1 是第一层：对全部具体模型做 softmax(β1 × 得分)，难分的一对合并成一类，每个未发布家族按互斥成员概率求和合并成 family:<F>。
+// 顺序固定为：独立模型按库中顺序在前、难分一对随后、未发布家族按家族名字典序在最后，并列时取靠前的。
 func (b *KongFingerprintBank) level1(scores map[string]float64) []kongTextClassProb {
 	top := math.Inf(-1)
 	for _, m := range b.Models {
@@ -194,17 +195,170 @@ func (b *KongFingerprintBank) level1(scores map[string]float64) []kongTextClassP
 		weights[i] = math.Exp(b.beta1 * (scores[m] - top))
 		total += weights[i]
 	}
-	out := make([]kongTextClassProb, 0, len(b.Models))
+	out := make([]kongTextClassProb, 0, len(b.Models)+1)
 	var group float64
+	var famSums map[string]float64
+	if len(b.familyNames) > 0 {
+		famSums = make(map[string]float64, len(b.familyNames))
+	}
 	for i, m := range b.Models {
 		p := weights[i] / total
 		if m == b.Group[0] || m == b.Group[1] {
 			group += p
 			continue
 		}
+		if fname, ok := b.familyByMember[m]; ok {
+			famSums[fname] += p
+			continue
+		}
 		out = append(out, kongTextClassProb{Class: m, Probability: p})
 	}
-	return append(out, kongTextClassProb{Class: b.GroupClass(), Probability: group})
+	out = append(out, kongTextClassProb{Class: b.GroupClass(), Probability: group})
+	for _, fname := range b.familyNames {
+		out = append(out, kongTextClassProb{Class: b.FamilyClass(fname), Probability: famSums[fname]})
+	}
+	return out
+}
+
+// Level1Probs 返回一份得分的第一层分布（包含难分一对与各未发布家族）。
+func (b *KongFingerprintBank) Level1Probs(scores map[string]float64) []kongTextClassProb {
+	return b.level1(scores)
+}
+
+// PartFeatureStats 统计一份合并回答中有至少 1 个合法词特征的题数与全篇合法词特征总数。
+func (b *KongFingerprintBank) PartFeatureStats(text string) (nonEmptySections int, totalWords int) {
+	split := kongTextSplit(text, b.sections)
+	for _, name := range b.sections {
+		body, ok := split[name]
+		if !ok {
+			continue
+		}
+		words := kongTextFeatures(body)[0].total
+		if words > 0 {
+			nonEmptySections++
+			totalWords += words
+		}
+	}
+	return nonEmptySections, totalWords
+}
+
+// FamilyDelta 计算一份得分在指定未发布家族内的居中去偏截断差分向量 Δ^(i)。
+func (b *KongFingerprintBank) FamilyDelta(family string, scores map[string]float64) (map[string]float64, bool) {
+	cfg, ok := b.unreleasedFamilies[family]
+	if !ok || len(cfg.Members) < 2 || len(scores) == 0 {
+		return nil, false
+	}
+	raw := make(map[string]float64, len(cfg.Members))
+	var sum float64
+	for _, m := range cfg.Members {
+		s, has := scores[m]
+		if !has || !kongTextFinite(s) {
+			return nil, false
+		}
+		r := s + cfg.Bias[m]
+		raw[m] = r
+		sum += r
+	}
+	mean := sum / float64(len(cfg.Members))
+	out := make(map[string]float64, len(cfg.Members))
+	for _, m := range cfg.Members {
+		d := raw[m] - mean
+		if d > cfg.Clip {
+			d = cfg.Clip
+		} else if d < -cfg.Clip {
+			d = -cfg.Clip
+		}
+		out[m] = d
+	}
+	return out, true
+}
+
+const (
+	kongFPMSubversionWindowSize = 10
+	kongFPMSubversionMinParts   = 6
+	kongFPMSubversionTau        = 0.95
+	kongFPMSubversionMaxAge     = 24 * 60 * 60 // 秒（24 小时）
+	kongFPMSubversionMinSect    = 7
+	kongFPMSubversionMinWords   = 50
+	kongFPMSubversionMinL1Prob  = 0.95
+)
+
+// FamilyWindowState 对同一家族的多份得分做纯无状态滑窗聚合，返回状态（collecting / confirmed / ambiguous）、
+// 确认成员（非 confirmed 时为空）及成员相对支持度分布。并列按成员名字典序裁决。
+func (b *KongFingerprintBank) FamilyWindowState(family string, parts []map[string]float64) (state, member string, support map[string]float64, ok bool) {
+	cfg, exists := b.unreleasedFamilies[family]
+	if !exists || len(cfg.Members) < 2 {
+		return "", "", nil, false
+	}
+	if len(parts) == 0 {
+		return "collecting", "", nil, true
+	}
+	z := make(map[string]float64, len(cfg.Members))
+	for _, p := range parts {
+		d, valid := b.FamilyDelta(family, p)
+		if !valid {
+			return "", "", nil, false
+		}
+		for _, m := range cfg.Members {
+			z[m] += d[m]
+		}
+	}
+	top := math.Inf(-1)
+	for _, m := range cfg.Members {
+		if z[m] > top {
+			top = z[m]
+		}
+	}
+	weights := make(map[string]float64, len(cfg.Members))
+	var total float64
+	for _, m := range cfg.Members {
+		w := math.Exp(cfg.Beta * (z[m] - top))
+		weights[m] = w
+		total += w
+	}
+	if total <= 0 || !kongTextFinite(total) {
+		return "", "", nil, false
+	}
+	support = make(map[string]float64, len(cfg.Members))
+	sortedMembers := append([]string(nil), cfg.Members...)
+	sort.Strings(sortedMembers)
+	bestM := sortedMembers[0]
+	bestP := -1.0
+	for _, m := range sortedMembers {
+		p := weights[m] / total
+		support[m] = p
+		if p > bestP {
+			bestP = p
+			bestM = m
+		}
+	}
+	switch {
+	case len(parts) < kongFPMSubversionMinParts:
+		return "collecting", "", support, true
+	case bestP >= kongFPMSubversionTau:
+		return "confirmed", bestM, support, true
+	default:
+		return "ambiguous", "", support, true
+	}
+}
+
+// FamilySinglePartRanking 为人工测试生成本次有效份在家族内的校准支持度排名（仅供参考）。
+func (b *KongFingerprintBank) FamilySinglePartRanking(family string, parts []map[string]float64) []KongFingerprintCandidateView {
+	_, _, support, ok := b.FamilyWindowState(family, parts)
+	if !ok || len(support) == 0 {
+		return nil
+	}
+	out := make([]KongFingerprintCandidateView, 0, len(support))
+	for m, p := range support {
+		out = append(out, KongFingerprintCandidateView{Model: m, DisplayName: b.DisplayName(m), Probability: p})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Probability != out[j].Probability {
+			return out[i].Probability > out[j].Probability
+		}
+		return out[i].Model < out[j].Model
+	})
+	return out
 }
 
 func kongTextTop(classes []kongTextClassProb) kongTextClassProb {
