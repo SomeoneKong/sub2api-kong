@@ -1010,3 +1010,52 @@ func TestKongBodyRegistryConcurrent(t *testing.T) {
 		require.Nil(t, kongBodyEntryFor(body), "全部注销后不应还在登记表里")
 	}
 }
+
+// 回归：已登记的大请求正文含元数据字段字面串（对象项本身无该键）同时带有明文或转义 prompt_cache_breakpoint 时，
+// 快速路径必须与关闭快速路径结果完全一致（断点被删、正文字面串保留）。
+func TestKongOAuthCompatMetadataFastpathWithPromptCacheBreakpoint(t *testing.T) {
+	pad := strings.Repeat("a", kongBodyRegistryMinBytes)
+	cases := []struct {
+		name        string
+		body        []byte
+		wantChanged bool
+	}{
+		{
+			name:        "plain_item_breakpoint",
+			body:        []byte(`{"model":"gpt-6.2-sol","input":[{"type":"message","role":"user","prompt_cache_breakpoint":true,"content":[{"type":"input_text","text":"mention internal_chat_message_metadata_passthrough ` + pad + `"}]}]}`),
+			wantChanged: true,
+		},
+		{
+			name:        "escaped_content_breakpoint",
+			body:        []byte(`{"model":"gpt-6.2-sol","input":[{"type":"message","role":"user","content":[{"type":"input_text","prompt\u005fcache_breakpoint":true,"text":"mention internal_chat_message_metadata_passthrough ` + pad + `"}]}]}`),
+			wantChanged: true,
+		},
+		{
+			name:        "no_breakpoint_text_mention_only",
+			body:        []byte(`{"model":"gpt-6.2-sol","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"mention internal_chat_message_metadata_passthrough ` + pad + `"}]}]}`),
+			wantChanged: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			func() {
+				defer KongSetOpenAIBodyFastpathForTest(true)()
+				release := KongRegisterRequestBody(tc.body)
+				defer release()
+				require.True(t, kongNoInputItemMetadataPassthrough(tc.body, parseRawJSONView(tc.body).Get("input")))
+				gotOn, changedOn, errOn := normalizeOpenAIOAuthResponsesCompatibilityBody(tc.body)
+				require.NoError(t, errOn)
+				require.Equal(t, tc.wantChanged, changedOn)
+
+				defer KongSetOpenAIBodyFastpathForTest(false)()
+				gotOff, changedOff, errOff := normalizeOpenAIOAuthResponsesCompatibilityBody(tc.body)
+				require.NoError(t, errOff)
+				require.Equal(t, changedOff, changedOn)
+				require.Equal(t, string(gotOff), string(gotOn))
+				require.Contains(t, string(gotOn), "internal_chat_message_metadata_passthrough")
+				require.NotContains(t, string(gotOn), "prompt_cache_breakpoint")
+				require.NotContains(t, string(gotOn), `prompt\u005fcache_breakpoint`)
+			}()
+		})
+	}
+}

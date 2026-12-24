@@ -658,8 +658,15 @@ allow / pause / off、美元额度、起算时刻、预计下次评估时刻、�
 - `billing_cache_service.go` 的 `CheckBillingEligibility` 第一行：HTTP 各端点与长连接建立时都经它。
 - `openai_gateway_handler.go` 长连接每轮请求前的钩子（persistent 复核与计划规则暂停的复核之前一个短守卫，额度用完时先回额度事件，
   不让它们抢先以“请重连”关闭）：标准模式下后续轮次不再经过计费检查，这里单独查。
-- 装配（`wire_gen.go`）：建组件并 `Start`、管理端点、退出时 `StopKongDispatchBudget`；`handler.go` 一个字段；`routes/admin.go` 一行注册。
+- 装配（`wire_gen.go`）：建组件并 `Start`、管理端点、退出时在 `requestSupportSteps` 调 `StopKongDispatchBudget`（保证排空期间仍拦截请求）；`handler.go` 一个字段；`routes/admin.go` 一行注册。
 - **rebase 时复核**：`CheckBillingEligibility` 仍是各生成端点与长连接建连的必经检查；长连接后续轮次的钩子位置没变。
+
+### 单进程运行与优雅停机阶段（`main.go`、`wire_gen.go`）
+
+fork 的节奏账本、计划存储、余额刷新器、指纹巡测与降档哨兵均以单进程独占为前提，容器部署采用整容器替换而非进程内蓝绿双 worker 重载：
+
+- `cmd/server/main.go`：默认不启用上游 Unix 蓝绿监督器（`os.Getenv("KONG_ALLOW_SUPERVISOR") == "1" && graceful.ShouldSupervise()`），确保线上始终单进程运行。
+- `cmd/server/wire_gen.go`：后台周期任务（`KongFingerprintMonitor`、`KongPlanBalanceRefresher`）挂在 `backgroundSteps`，请求支撑与准入组件（`KongTicketObserver`、`KongOpenAIAccountPace`、`KongRequestLiveness`、`KongCodexCatalog`、`KongDowngradeGuard`、`KongDispatchBudget`）挂在 `requestSupportSteps`，两者均在 `infraSteps` 关闭 Redis / Ent 之前完成。
 
 ## 本地验证的已知差异
 

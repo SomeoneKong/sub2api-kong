@@ -141,22 +141,30 @@ func (b *KongDispatchBudget) Start(ctx context.Context) {
 	go b.loop()
 }
 
-// Stop 停止后台刷新，检查随之不再生效。
-func (b *KongDispatchBudget) Stop() {
+// StopRefresh 仅停止并等待后台刷新协程退出，保留最后生效的快照继续拦截停机期间仍在途的请求/WS 帧。
+func (b *KongDispatchBudget) StopRefresh() {
 	if b == nil {
 		return
 	}
 	b.stopOnce.Do(func() {
-		kongDispatchBudgetRT.CompareAndSwap(b, nil)
 		close(b.stop)
 		<-b.done
 	})
 }
 
-// StopKongDispatchBudget 停止正在生效的放行额度组件（退出时用）。
+// Stop 停止后台刷新并注销全局实例（测试清理用）。
+func (b *KongDispatchBudget) Stop() {
+	if b == nil {
+		return
+	}
+	kongDispatchBudgetRT.CompareAndSwap(b, nil)
+	b.StopRefresh()
+}
+
+// StopKongDispatchBudget 停止正在生效的放行额度后台刷新（进程退出时用，保留末次快照直至进程结束）。
 func StopKongDispatchBudget() {
 	if b := kongDispatchBudgetRT.Load(); b != nil {
-		b.Stop()
+		b.StopRefresh()
 	}
 }
 

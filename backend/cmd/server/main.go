@@ -82,8 +82,9 @@ func main() {
 		return
 	}
 
-	// Resident process-level blue-green supervisor on Unix platforms (Linux, macOS, FreeBSD).
-	if graceful.ShouldSupervise() {
+	// [kong] fork 的节奏账本、计划存储、指纹巡测与降档哨兵均以单进程独占为前提，
+	// 默认禁用上游双进程蓝绿监督器（避免重载时两代 worker 并发写入共享状态）；仅显式设 KONG_ALLOW_SUPERVISOR=1 时启用。
+	if os.Getenv("KONG_ALLOW_SUPERVISOR") == "1" && graceful.ShouldSupervise() {
 		exePath, err := sysutil.ExecutablePath()
 		if err != nil {
 			log.Printf("Warning: could not resolve executable path for supervisor (%v); falling back to single-process mode", err)

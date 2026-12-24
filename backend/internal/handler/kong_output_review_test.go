@@ -65,8 +65,8 @@ func TestKongOutputReview_OpsErrorLog(t *testing.T) {
 		return out
 	}
 
-	// 终止帧大小不同，日志的状态码与分类会不同（现有行为）；记录与提示两边都要有。
-	for name, tc := range map[string]struct{ pad, status int }{"small": {10, http.StatusBadRequest}, "over 16 KB": {40 << 10, http.StatusBadGateway}} {
+	// 终止帧无论大小，上游返回的确定性客户端错误均归为 400，且记录与提示两边都要保留。
+	for name, tc := range map[string]struct{ pad, status int }{"small": {10, http.StatusBadRequest}, "over 16 KB": {40 << 10, http.StatusBadRequest}} {
 		t.Run(name, func(t *testing.T) {
 			rec, entry := run(t, strings.Replace(blockedSSE, "PAD", strings.Repeat("x", tc.pad), 1))
 			require.Contains(t, rec.Body.String(), "Request blocked.")
