@@ -908,7 +908,7 @@ func kongGuardClassify(r *KongFingerprintTestResult, model string, bank *KongFin
 	if kongGuardLunaModels[decided] {
 		return kongGuardFPLuna
 	}
-	if bank != nil && decided != "" && bank.IsUnreleased(decided) {
+	if strings.HasPrefix(decided, kongFingerprintFamilyPrefix) || (bank != nil && decided != "" && bank.IsUnreleased(decided)) {
 		return kongGuardFPInconclusive
 	}
 	if r.Verdict == KongFingerprintVerdictMatch || decided == model {

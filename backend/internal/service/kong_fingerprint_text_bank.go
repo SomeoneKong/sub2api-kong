@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -30,7 +31,30 @@ const (
 	kongTextMaxRoundsLimit = 10
 	// kongTextPairLogitLimit 是第二层各份截断后相加的上限，保证相加不溢出、sigmoid 不饱和成 0 或 1。
 	kongTextPairLogitLimit = 700
+
+	kongFingerprintFamilyPrefix     = "family:"
+	kongFingerprintFamilyBetaMax    = 5.0
+	kongFingerprintFamilyClipMax    = 20.0
+	kongFingerprintFamilyBiasSumTol = 1e-6
 )
+
+// 允许小写字母、数字及 . _ -，禁止冒号与竖线（保留名 group 在解析时另行拦截）。
+var kongFingerprintFamilyNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+
+// KongFPUnreleasedFamily 是一个未发布模型家族的成员列表与家族内校准参数。
+type KongFPUnreleasedFamily struct {
+	Members []string           `json:"members"`
+	Bias    map[string]float64 `json:"bias"`
+	Beta    float64            `json:"beta"`
+	Clip    float64            `json:"clip"`
+}
+
+type kongTextUnreleasedFamilyFile struct {
+	Members []string            `json:"members"`
+	Bias    map[string]*float64 `json:"bias"`
+	Beta    *float64            `json:"beta"`
+	Clip    *float64            `json:"clip"`
+}
 
 // kongTextFamilies 是评分用的特征族，顺序与库文件的 families 一致。
 var kongTextFamilies = []string{"word", "bigram"}
@@ -54,12 +78,14 @@ type kongTextBankFile struct {
 	Effort  string   `json:"effort"`
 	Models  []string `json:"models"`
 	// Unreleased 是库里还没发布、只有暂定名的模型（如 sol-1201），可选，缺失等于空列表。
-	Unreleased         []string `json:"unreleased"`
-	Tasks              []string `json:"tasks"`
-	Families           []string `json:"families"`
-	Alpha              *float64 `json:"alpha"`
-	Format             string   `json:"format"`
-	InstructionsSHA256 string   `json:"instructions_sha256"`
+	Unreleased []string `json:"unreleased"`
+	// UnreleasedFamilies 是把相近未发布子版本归为同一家族的可选配置，缺失等于空对象。
+	UnreleasedFamilies map[string]*kongTextUnreleasedFamilyFile `json:"unreleased_families"`
+	Tasks              []string                                 `json:"tasks"`
+	Families           []string                                 `json:"families"`
+	Alpha              *float64                                 `json:"alpha"`
+	Format             string                                   `json:"format"`
+	InstructionsSHA256 string                                   `json:"instructions_sha256"`
 	Challenge          *struct {
 		ID       string   `json:"id"`
 		Prompt   string   `json:"prompt"`
@@ -97,6 +123,10 @@ type KongFingerprintBank struct {
 	Group [2]string
 	// unreleased 是未发布类，按库文件的顺序：照常参与评分与判定，但不能作目标，测出它时巡测归为疑似新模型。
 	unreleased []string
+	// unreleasedFamilies 是按家族名索引的未发布家族配置；familyNames 按字典序排列；familyByMember 是成员到家族名的反查。
+	unreleasedFamilies map[string]KongFPUnreleasedFamily
+	familyNames        []string
+	familyByMember     map[string]string
 	// sections 是合并挑战各题的名字，按题号排列；tables 与它对齐，每题按 kongTextFamilies 的顺序。
 	sections []string
 	tables   [][]kongTextFamilyTable
@@ -158,6 +188,9 @@ func kongParseFingerprintBank(data []byte, source string) (*KongFingerprintBank,
 	for i, m := range file.Models {
 		if strings.TrimSpace(m) == "" || m != strings.TrimSpace(m) {
 			return fail("的第 %d 个模型名为空或带空白", i+1)
+		}
+		if m == "group" || strings.Contains(m, "|") || strings.HasPrefix(m, kongFingerprintFamilyPrefix) {
+			return fail("的模型名 %q 与保留标识空间冲突", m)
 		}
 		if modelSeen[m] {
 			return fail("的模型 %q 重复", m)
@@ -229,14 +262,89 @@ func kongParseFingerprintBank(data []byte, source string) (*KongFingerprintBank,
 		}
 	}
 
+	unreleasedSet := make(map[string]bool, len(unreleased))
+	for _, m := range unreleased {
+		unreleasedSet[m] = true
+	}
+	groupClass := tl.Group[0] + "|" + tl.Group[1]
+	unreleasedFamilies := make(map[string]KongFPUnreleasedFamily, len(file.UnreleasedFamilies))
+	familyNames := make([]string, 0, len(file.UnreleasedFamilies))
+	familyByMember := make(map[string]string)
+	for fname := range file.UnreleasedFamilies {
+		familyNames = append(familyNames, fname)
+	}
+	sort.Strings(familyNames)
+	for _, fname := range familyNames {
+		if !kongFingerprintFamilyNameRe.MatchString(fname) || fname == "group" {
+			return fail("的未发布家族名 %q 不合法", fname)
+		}
+		if modelSeen[fname] || fname == groupClass || modelSeen[kongFingerprintFamilyPrefix+fname] {
+			return fail("的未发布家族名 %q 与现有模型或组合标识冲突", fname)
+		}
+		rawFam := file.UnreleasedFamilies[fname]
+		if rawFam == nil {
+			return fail("的未发布家族 %q 不能为空", fname)
+		}
+		if len(rawFam.Members) < 2 {
+			return fail("的未发布家族 %q 至少需要 2 个成员", fname)
+		}
+		members := make([]string, 0, len(rawFam.Members))
+		memberSet := make(map[string]bool, len(rawFam.Members))
+		for _, m := range rawFam.Members {
+			if !modelSeen[m] || !unreleasedSet[m] {
+				return fail("的未发布家族 %q 成员 %q 必须同时属于 models 与 unreleased", fname, m)
+			}
+			if memberSet[m] {
+				return fail("的未发布家族 %q 成员 %q 重复", fname, m)
+			}
+			if prevFam, dup := familyByMember[m]; dup {
+				return fail("的未发布成员 %q 同时出现在家族 %q 与 %q 中", m, prevFam, fname)
+			}
+			memberSet[m] = true
+			familyByMember[m] = fname
+			members = append(members, m)
+		}
+		if len(rawFam.Bias) != len(members) {
+			return fail("的未发布家族 %q 的 bias 键集合必须与 members 完全一致", fname)
+		}
+		bias := make(map[string]float64, len(members))
+		var biasSum float64
+		for _, m := range members {
+			bp, ok := rawFam.Bias[m]
+			if !ok || bp == nil || !kongTextFinite(*bp) {
+				return fail("的未发布家族 %q 缺少或包含非法成员 %q 的 bias", fname, m)
+			}
+			bias[m] = *bp
+			biasSum += *bp
+		}
+		if math.Abs(biasSum) > kongFingerprintFamilyBiasSumTol {
+			return fail("的未发布家族 %q 的 bias 绝对和必须不超过 %.0e", fname, kongFingerprintFamilyBiasSumTol)
+		}
+		if rawFam.Beta == nil || !kongTextFinite(*rawFam.Beta) || *rawFam.Beta <= 0 || *rawFam.Beta > kongFingerprintFamilyBetaMax {
+			return fail("的未发布家族 %q 的 beta 必须在 (0, %.1f] 内", fname, kongFingerprintFamilyBetaMax)
+		}
+		if rawFam.Clip == nil || !kongTextFinite(*rawFam.Clip) || *rawFam.Clip <= 0 || *rawFam.Clip > kongFingerprintFamilyClipMax {
+			return fail("的未发布家族 %q 的 clip 必须在 (0, %.1f] 内", fname, kongFingerprintFamilyClipMax)
+		}
+		unreleasedFamilies[fname] = KongFPUnreleasedFamily{
+			Members: members,
+			Bias:    bias,
+			Beta:    *rawFam.Beta,
+			Clip:    *rawFam.Clip,
+		}
+	}
+
 	bank := &KongFingerprintBank{
-		Models:     file.Models,
-		Challenge:  KongFingerprintChallenge{ID: ch.ID, Prompt: ch.Prompt, Effort: file.Effort},
-		Group:      [2]string{tl.Group[0], tl.Group[1]},
-		unreleased: unreleased,
-		sections:   ch.Sections,
-		tables:     make([][]kongTextFamilyTable, len(file.Tasks)),
-		tau:        *tl.Tau, beta1: *tl.Beta1,
+		Models:             file.Models,
+		Challenge:          KongFingerprintChallenge{ID: ch.ID, Prompt: ch.Prompt, Effort: file.Effort},
+		Group:              [2]string{tl.Group[0], tl.Group[1]},
+		unreleased:         unreleased,
+		unreleasedFamilies: unreleasedFamilies,
+		familyNames:        familyNames,
+		familyByMember:     familyByMember,
+		sections:           ch.Sections,
+		tables:             make([][]kongTextFamilyTable, len(file.Tasks)),
+		tau:                *tl.Tau, beta1: *tl.Beta1,
 		pairW: *tl.Pair.W, pairM: *tl.Pair.M, pairCap: *tl.Pair.Cap,
 		maxParts: *tl.MaxRounds, pairMinPts: *tl.PairMinParts,
 		builtAt: file.BuiltAt, source: source,
@@ -357,10 +465,59 @@ func (b *KongFingerprintBank) GroupClass() string {
 	return b.Group[0] + "|" + b.Group[1]
 }
 
-// DisplayName 返回候选的展示名：模型就是模型 id，合并的那一类列出两个模型。
+// FamilyClass 是第一层里一个未发布家族的候选标识（family:<家族名>）。
+func (b *KongFingerprintBank) FamilyClass(name string) string {
+	return kongFingerprintFamilyPrefix + name
+}
+
+// ParseFamilyClass 判断候选标识是不是当前库中的一个未发布家族，返回家族名。
+func (b *KongFingerprintBank) ParseFamilyClass(id string) (string, bool) {
+	if b == nil || !strings.HasPrefix(id, kongFingerprintFamilyPrefix) {
+		return "", false
+	}
+	name := strings.TrimPrefix(id, kongFingerprintFamilyPrefix)
+	if _, ok := b.unreleasedFamilies[name]; !ok {
+		return "", false
+	}
+	return name, true
+}
+
+// UnreleasedFamily 返回指定未发布家族的配置。
+func (b *KongFingerprintBank) UnreleasedFamily(name string) (KongFPUnreleasedFamily, bool) {
+	if b == nil {
+		return KongFPUnreleasedFamily{}, false
+	}
+	f, ok := b.unreleasedFamilies[name]
+	return f, ok
+}
+
+// FamilyOfMember 返回成员所属的未发布家族名；不属于任何家族返回空串。
+func (b *KongFingerprintBank) FamilyOfMember(member string) string {
+	if b == nil {
+		return ""
+	}
+	return b.familyByMember[member]
+}
+
+// UnreleasedFamiliesSummary 返回 家族名 -> 成员列表 的副本；无家族时返回 nil。
+func (b *KongFingerprintBank) UnreleasedFamiliesSummary() map[string][]string {
+	if b == nil || len(b.unreleasedFamilies) == 0 {
+		return nil
+	}
+	out := make(map[string][]string, len(b.unreleasedFamilies))
+	for _, fname := range b.familyNames {
+		out[fname] = append([]string(nil), b.unreleasedFamilies[fname].Members...)
+	}
+	return out
+}
+
+// DisplayName 返回候选的展示名：模型就是模型 id，合并的那一类列出两个模型，未发布家族列出家族名与成员。
 func (b *KongFingerprintBank) DisplayName(id string) string {
 	if id == b.GroupClass() {
 		return b.Group[0] + " / " + b.Group[1]
+	}
+	if fname, ok := b.ParseFamilyClass(id); ok {
+		return fmt.Sprintf("未发布家族 %s（%s）", fname, strings.Join(b.unreleasedFamilies[fname].Members, " / "))
 	}
 	return id
 }
@@ -393,7 +550,7 @@ func (b *KongFingerprintBank) Digest() string {
 // Version 是写进每一份探测记录的库标识。换了库或判定规则，同一份回答会得出不同结论，
 // 没有版本标识就既不能复核也不能重算。
 func (b *KongFingerprintBank) Version() map[string]any {
-	return map[string]any{
+	v := map[string]any{
 		"schema":       kongTextBankSchema,
 		"built_at":     b.builtAt,
 		"digest":       b.digest,
@@ -402,6 +559,10 @@ func (b *KongFingerprintBank) Version() map[string]any {
 		"rule_version": kongFingerprintRuleVersion,
 		"unreleased":   b.unreleased,
 	}
+	if fams := b.UnreleasedFamiliesSummary(); len(fams) > 0 {
+		v["unreleased_families"] = fams
+	}
+	return v
 }
 
 // KongFPBankInfo 是换库接口与状态里的一份库。
@@ -409,12 +570,21 @@ type KongFPBankInfo struct {
 	Digest  string `json:"digest"`
 	BuiltAt string `json:"built_at"`
 	// Source 是 embedded（内置库）或 file:<现行库文件>。
-	Source     string   `json:"source"`
-	Models     []string `json:"models"`
-	Unreleased []string `json:"unreleased"`
+	Source             string              `json:"source"`
+	Models             []string            `json:"models"`
+	Unreleased         []string            `json:"unreleased"`
+	UnreleasedFamilies map[string][]string `json:"unreleased_families,omitempty"`
+	BaselineSeq        int64               `json:"baseline_seq,omitempty"`
 }
 
-// Info 是这份库的版本、来源、模型列表与未发布类。
+// Info 是这份库的版本、来源、模型列表、未发布类与未发布家族摘要。
 func (b *KongFingerprintBank) Info() KongFPBankInfo {
-	return KongFPBankInfo{Digest: b.digest, BuiltAt: b.builtAt, Source: b.source, Models: b.Models, Unreleased: b.unreleased}
+	return KongFPBankInfo{
+		Digest:             b.digest,
+		BuiltAt:            b.builtAt,
+		Source:             b.source,
+		Models:             b.Models,
+		Unreleased:         b.unreleased,
+		UnreleasedFamilies: b.UnreleasedFamiliesSummary(),
+	}
 }

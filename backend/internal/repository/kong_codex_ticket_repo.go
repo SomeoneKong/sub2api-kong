@@ -89,14 +89,25 @@ func (r *KongTicketRepository) InsertFingerprintTest(ctx context.Context, rec *s
 	return nil
 }
 
-// FinishFingerprintTest 写入测试的结束时刻、执行结果、结束原因、模型结论与指纹自己的结论。
+// FinishFingerprintTest 写入测试的结束时刻、执行结果、结束原因、模型结论、指纹自己的结论与收尾摘要。
 func (r *KongTicketRepository) FinishFingerprintTest(ctx context.Context, rec *service.KongFingerprintTestRecord) error {
+	var summary any
+	if rec.CompletionSummary != nil {
+		raw, err := json.Marshal(rec.CompletionSummary)
+		if err != nil {
+			return fmt.Errorf("marshal fingerprint completion summary: %w", err)
+		}
+		summary = string(raw)
+	}
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE kong_fingerprint_tests
-		    SET finished_at = $2, execution = $3, end_reason = $4, verdict = $5, decided = $6
+		    SET finished_at = $2, execution = $3, end_reason = $4, verdict = $5, decided = $6,
+		        context = CASE WHEN $7::jsonb IS NULL THEN context
+		                       ELSE COALESCE(context, '{}'::jsonb) || jsonb_build_object('completion_summary', $7::jsonb)
+		                  END
 		  WHERE verification_id = $1`,
 		rec.VerificationID, rec.FinishedAt.UTC(), rec.Execution, rec.EndReason, kongNullString(rec.Verdict),
-		kongNullString(rec.Decided))
+		kongNullString(rec.Decided), summary)
 	if err != nil {
 		return fmt.Errorf("finish fingerprint test: %w", err)
 	}
@@ -131,17 +142,21 @@ func (r *KongTicketRepository) InsertFingerprintProbe(ctx context.Context, p *se
 			return fmt.Errorf("marshal probe library version (part %d): %w", p.PartIndex, err)
 		}
 	}
+	createdAt := p.CreatedAt.UTC().Truncate(time.Microsecond)
+	if p.CreatedAt.IsZero() {
+		createdAt = time.Now().UTC().Truncate(time.Microsecond)
+	}
 	_, err = r.db.ExecContext(ctx,
 		`INSERT INTO kong_fingerprint_probes
 			(verification_id, part_index, account_id, target_model, verify_egress, challenge_id,
 			 digits, digit_count, scores, part_attribution, cum_probability, temperature_tier,
 			 library_version, parse_valid, counted_in_average, invalid_reason, latency_ms, output_tokens,
-			 reported_model, answer_text, section_scores, novelty)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
+			 reported_model, answer_text, section_scores, novelty, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
 		p.VerificationID, p.PartIndex, p.AccountID, p.TargetModel, kongNullString(p.VerifyEgress), p.ChallengeID,
 		string(digits), p.DigitCount, string(scores), p.PartAttribution, p.CumProbability, p.TemperatureTier,
 		string(library), p.ParseValid, p.CountedInAverage, p.InvalidReason, p.LatencyMs, p.OutputTokens,
-		kongNullString(p.ReportedModel), kongNullString(p.AnswerText), string(sectionScores), p.Novelty)
+		kongNullString(p.ReportedModel), kongNullString(p.AnswerText), string(sectionScores), p.Novelty, createdAt)
 	if err != nil {
 		return fmt.Errorf("insert probe part %d: %w", p.PartIndex, err)
 	}

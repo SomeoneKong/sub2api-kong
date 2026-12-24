@@ -74,6 +74,8 @@ type KongFPBankReloadResult struct {
 	Outcome string         `json:"outcome"`
 	Before  KongFPBankInfo `json:"before"`
 	After   KongFPBankInfo `json:"after"`
+	// BaselineSeq 是有效基线迁移的全局单调世代号。
+	BaselineSeq int64 `json:"baseline_seq,omitempty"`
 	// Consumers 是巡测与哨兵相对换后现行库的状态：不兼容的写明缺什么。
 	Consumers map[string]KongFPConsumerStatus `json:"consumers"`
 }
@@ -106,6 +108,7 @@ type KongFPBankStatus struct {
 	LastReload *KongFPBankReload `json:"last_reload,omitempty"`
 	// StartupError 是启动时没用外部库的原因：KONG_FINGERPRINT_BANK 配置错误，或现行库文件被拒（那时改用了内置库）。
 	StartupError string                          `json:"startup_error,omitempty"`
+	BaselineSeq  int64                           `json:"baseline_seq,omitempty"`
 	Consumers    map[string]KongFPConsumerStatus `json:"consumers"`
 }
 
@@ -164,6 +167,11 @@ type KongFingerprintBanks struct {
 	last *KongFPBankReload
 	// checks 是运行中的巡测、哨兵与库的兼容检查，按消费者名；没有的是未启用。
 	checks map[string]func(*KongFingerprintBank) error
+	// onApproved 在换库文件提交成功后、发布新库指针时回调巡测：由巡测在 m.mu 内同步执行 publish 与递增 baseline_seq，
+	// 保证新库指针发布与正在提交的旧基线批次严格串行，同时避免锁顺序反转。
+	onApproved  func(bank *KongFingerprintBank, publish func(seq int64)) int64
+	baselineSeq func() int64
+	syncedSeq   atomic.Int64
 }
 
 // KongFingerprintBanksFromEnv 建指纹库句柄。内置库解析失败时返回错误（指纹测试整体不可用）。
@@ -182,6 +190,7 @@ func newKongFingerprintBanks(embeddedJSON []byte, path string) (*KongFingerprint
 	}
 	h := &KongFingerprintBanks{embedded: embedded, embeddedJSON: embeddedJSON, raw: embeddedJSON, rename: os.Rename,
 		checks: map[string]func(*KongFingerprintBank) error{}}
+	h.syncedSeq.Store(1)
 	h.cur.Store(embedded)
 	if path == "" {
 		return h, nil
@@ -266,16 +275,36 @@ func (h *KongFingerprintBanks) Reload(source string) (*KongFPBankReloadResult, e
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	before := h.Current()
-	res, err := h.reloadLocked(source, before)
+	beforeSeq := h.syncedSeq.Load()
+	res, target, err := h.reloadLocked(source, before)
 	rec := &KongFPBankReload{At: time.Now().UTC(), Source: source}
 	if err != nil {
 		rec.Error = err.Error()
 		slog.Warn("kong fingerprint: 换库失败，现行库不变", "source", source, "current", before.digest, "error", err)
 	} else {
+		res.Before.BaselineSeq = beforeSeq
+		h.stMu.Lock()
+		cb := h.onApproved
+		h.stMu.Unlock()
+		if res.Outcome == KongFPBankApproved && target != nil {
+			if cb != nil {
+				res.BaselineSeq = cb(target, func(seq int64) {
+					h.cur.Store(target)
+					h.syncedSeq.Store(seq)
+				})
+			} else {
+				seq := h.syncedSeq.Add(1)
+				h.cur.Store(target)
+				res.BaselineSeq = seq
+			}
+		} else {
+			res.BaselineSeq = h.syncedSeq.Load()
+		}
+		res.After.BaselineSeq = res.BaselineSeq
 		rec.Outcome, rec.Digest = res.Outcome, res.After.Digest
 		res.Consumers = h.consumerStatuses(h.Current())
 		slog.Info("kong fingerprint: 换库", "source", source, "outcome", res.Outcome, "before", res.Before.Digest,
-			"after", res.After.Digest, "unreleased", res.After.Unreleased, "consumers", res.Consumers)
+			"after", res.After.Digest, "unreleased", res.After.Unreleased, "baseline_seq", res.BaselineSeq, "consumers", res.Consumers)
 	}
 	h.stMu.Lock()
 	h.last = rec
@@ -283,16 +312,16 @@ func (h *KongFingerprintBanks) Reload(source string) (*KongFPBankReloadResult, e
 	return res, err
 }
 
-func (h *KongFingerprintBanks) reloadLocked(source string, before *KongFingerprintBank) (*KongFPBankReloadResult, error) {
+func (h *KongFingerprintBanks) reloadLocked(source string, before *KongFingerprintBank) (*KongFPBankReloadResult, *KongFingerprintBank, error) {
 	res := &KongFPBankReloadResult{Source: source, Outcome: KongFPBankUnchanged, Before: before.Info(), After: before.Info()}
 	if h.dir == "" {
 		switch {
 		case source == KongFPBankSourceEmbedded:
-			return res, nil // 没用外部库时现行一定是内置库
+			return res, nil, nil // 没用外部库时现行一定是内置库
 		case h.configErr != nil:
-			return nil, h.configErr
+			return nil, nil, h.configErr
 		default:
-			return nil, ErrKongFPBankNotConfigured
+			return nil, nil, ErrKongFPBankNotConfigured
 		}
 	}
 	var target *KongFingerprintBank
@@ -305,16 +334,16 @@ func (h *KongFingerprintBanks) reloadLocked(source string, before *KongFingerpri
 		data, target, err = h.readExternal(next, "候选")
 		if errors.Is(err, fs.ErrNotExist) {
 			res.Outcome = KongFPBankNoCandidate
-			return res, nil
+			return res, nil, nil
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if target.digest == before.digest {
 			if err := os.Remove(next); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return nil, fmt.Errorf("删除与现行库相同的候选: %w", err)
+				return nil, nil, fmt.Errorf("删除与现行库相同的候选: %w", err)
 			}
-			return res, nil
+			return res, nil, nil
 		}
 		approve = func() error {
 			if err := h.savePrevLocked(); err != nil {
@@ -325,20 +354,20 @@ func (h *KongFingerprintBanks) reloadLocked(source string, before *KongFingerpri
 	case KongFPBankSourcePrev:
 		data, target, err = h.readExternal(h.prevPath(), "上一版")
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil, ErrKongFPBankNoPrev
+			return nil, nil, ErrKongFPBankNoPrev
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if target.digest == before.digest {
-			return res, nil
+			return res, nil, nil
 		}
 		// 上一版原样留着：回滚的重试与现行库摘要相同，返回未变化，不会把撤下的库换回来。
 		approve = func() error { return h.writeAtomic(h.path, data) }
 	default:
 		target, data = h.embedded, h.embeddedJSON
 		if target.digest == before.digest {
-			return res, nil
+			return res, nil, nil
 		}
 		approve = func() error {
 			if err := h.savePrevLocked(); err != nil {
@@ -351,16 +380,15 @@ func (h *KongFingerprintBanks) reloadLocked(source string, before *KongFingerpri
 		}
 	}
 	if err := approve(); err != nil {
-		return nil, fmt.Errorf("换库在批准之前失败，现行库不变: %w", err)
+		return nil, nil, fmt.Errorf("换库在批准之前失败，现行库不变: %w", err)
 	}
 	fromFile := source != KongFPBankSourceEmbedded
 	if fromFile {
 		target.source = "file:" + h.path
 	}
-	h.cur.Store(target)
 	h.raw, h.fromFile = data, fromFile
 	res.Outcome, res.After = KongFPBankApproved, target.Info()
-	return res, nil
+	return res, target, nil
 }
 
 // savePrevLocked 在现行库来自 bank.json 时把它写成 bank.prev.json；现行是内置库（没设外部、显式回到内置、启动时 bank.json
@@ -426,6 +454,25 @@ func (h *KongFingerprintBanks) attach(name string, check func(*KongFingerprintBa
 	h.checks[name] = check
 }
 
+// attachReloadHooks 登记换库 approved 后的同步发布回调与当前 baseline_seq 读取器。
+func (h *KongFingerprintBanks) attachReloadHooks(onApproved func(*KongFingerprintBank, func(int64)) int64, getSeq func() int64) {
+	h.stMu.Lock()
+	h.onApproved = onApproved
+	h.baselineSeq = getSeq
+	h.stMu.Unlock()
+	if getSeq != nil {
+		if seq := getSeq(); seq > 0 {
+			h.syncedSeq.Store(seq)
+		}
+	}
+}
+
+func (h *KongFingerprintBanks) setSyncedSeq(seq int64) {
+	if h != nil && seq > 0 {
+		h.syncedSeq.Store(seq)
+	}
+}
+
 // consumerStatuses 是巡测与哨兵相对 bank 的状态；没登记的（配置无效或明确关闭）是未启用。
 func (h *KongFingerprintBanks) consumerStatuses(bank *KongFingerprintBank) map[string]KongFPConsumerStatus {
 	h.stMu.Lock()
@@ -441,11 +488,17 @@ func (h *KongFingerprintBanks) consumerStatuses(bank *KongFingerprintBank) map[s
 	return out
 }
 
-// Status 是指纹库的状态：现行库、目录里候选与上一版的摘要、最近一次换库、启动时没用外部库的原因、巡测与哨兵各自的状态。
-// 现行库与最近一次换库在换库锁里一起取（正在换库时等它做完），消费者状态按同一份库算，彼此对得上。
+// Status 返回指纹库状态（固定现行库快照）。
 func (h *KongFingerprintBanks) Status() KongFPBankStatus {
+	_, st := h.Snapshot()
+	return st
+}
+
+// Snapshot 原子返回同一时刻的现行库指针、世代号及其状态，供 /monitor 与巡测状态共享同一基线快照。
+func (h *KongFingerprintBanks) Snapshot() (*KongFingerprintBank, KongFPBankStatus) {
 	h.mu.Lock()
 	bank := h.Current()
+	seq := h.syncedSeq.Load()
 	h.stMu.Lock()
 	var last *KongFPBankReload
 	if h.last != nil {
@@ -454,12 +507,14 @@ func (h *KongFingerprintBanks) Status() KongFPBankStatus {
 	}
 	h.stMu.Unlock()
 	h.mu.Unlock()
-	st := KongFPBankStatus{Current: bank.Info(), Dir: h.dir, LastReload: last, StartupError: h.startupErr,
-		Consumers: h.consumerStatuses(bank)}
+	info := bank.Info()
+	info.BaselineSeq = seq
+	st := KongFPBankStatus{Current: info, Dir: h.dir, LastReload: last, StartupError: h.startupErr,
+		BaselineSeq: seq, Consumers: h.consumerStatuses(bank)}
 	if h.dir != "" {
 		st.Candidate, st.Prev = kongFPBankFileStatus(h.nextPath()), kongFPBankFileStatus(h.prevPath())
 	}
-	return st
+	return bank, st
 }
 
 func kongFPBankFileStatus(path string) *KongFPBankFile {
