@@ -54,6 +54,10 @@ export interface FingerprintResult {
   parts: number
   candidates?: FingerprintCandidate[]
   pair?: FingerprintCandidate[]
+  /** 命中未发布家族时附带的家族成员与单次参考排名。 */
+  family_members?: string[]
+  family_ranking?: FingerprintCandidate[]
+  family_note?: string
   /** 非空表示有证据没写进库：结论照常给出，但事后读库还原不全。 */
   persist_error?: string
 }
