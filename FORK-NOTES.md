@@ -591,9 +591,8 @@ routes）与 `features/openai-downgrade-guard/`，主动探测加在 `kong_finge
 
 ### 指纹巡测
 
-设计见 `DESIGN-openai-fingerprint-monitor.md`。新逻辑在 `kong_fingerprint_monitor*.go`（service、repository）、
-`kong_fingerprint_handler.go` 的三个只读端点与 `admin_kong_fingerprint.go` 的三行路由，迁移 912；指纹测试器（来源、指纹结论、
-`context`、各份 novelty）与 novelty 本身（`kong_fingerprint_text.go`）都是 fork 自己的文件。碰上游的点：
+设计见 `DESIGN-openai-fingerprint-monitor.md` 与 `DESIGN-openai-fingerprint-subversion.md`。新逻辑在 `kong_fingerprint_monitor*.go`（service、repository）、
+`kong_fingerprint_handler.go` 的只读端点（`/monitor`、`/monitor/slots`、`/monitor/episodes`、`/records` 含 `?ids=...` 回查）与 `admin_kong_fingerprint.go` 路由，迁移 912 与 915（`kong_fingerprint_monitor_meta`、`kong_fingerprint_monitor_identities` 及测试表 `context` 索引）；指纹库支持可选 `unreleased_families`、测试器升级 `rule_version = "3"` 并落库 `context.completion_summary`、巡测新增跨轮子版本定型与读路径守卫，均在 fork 自己的文件内。碰上游的点：
 
 - **装配**（`wire_gen.go`）：没设 `KONG_FINGERPRINT_MONITOR=off`、配置合法且指纹测试器可用时建巡测并 `Start`；
   `SetMonitor` 交给指纹 handler（巡测没启动时状态端点返回 `enabled: false`，导出端点照常）；cleanup 里
