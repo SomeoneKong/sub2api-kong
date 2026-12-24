@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -149,14 +150,25 @@ func (s *kongRefreshStatus) record(id int64, class string, at time.Time, err err
 
 // KongPlanBalanceRefresher 是余额刷新协程。
 type KongPlanBalanceRefresher struct {
-	quota    kongRefreshQuota
-	accounts kongRefreshAccounts
-	now      func() time.Time
+	quota     kongRefreshQuota
+	accounts  kongRefreshAccounts
+	now       func() time.Time
+	startOnce sync.Once
+	stopOnce  sync.Once
+	ctx       context.Context
+	cancel    context.CancelFunc
+	done      chan struct{}
 }
+
+var kongPlanBalanceRefresherRunning atomic.Pointer[KongPlanBalanceRefresher]
 
 // NewKongPlanBalanceRefresher 创建余额刷新（fork 专有，在 wire_gen.go 手工装配，Start 在计划运行时装好之后）。
 func NewKongPlanBalanceRefresher(quota kongRefreshQuota, accounts kongRefreshAccounts) *KongPlanBalanceRefresher {
-	return &KongPlanBalanceRefresher{quota: quota, accounts: accounts, now: time.Now}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &KongPlanBalanceRefresher{
+		quota: quota, accounts: accounts, now: time.Now,
+		ctx: ctx, cancel: cancel, done: make(chan struct{}),
+	}
 }
 
 // Start 启动刷新协程：每分钟看一次当前发布，有 balance_refresh 才查。
@@ -164,13 +176,44 @@ func (r *KongPlanBalanceRefresher) Start() {
 	if r == nil || r.quota == nil || r.accounts == nil {
 		return
 	}
-	go func() {
-		t := time.NewTicker(kongRefreshTick)
-		defer t.Stop()
-		for range t.C {
-			r.tick()
+	r.startOnce.Do(func() {
+		kongPlanBalanceRefresherRunning.Store(r)
+		go func() {
+			defer close(r.done)
+			t := time.NewTicker(kongRefreshTick)
+			defer t.Stop()
+			for {
+				select {
+				case <-r.ctx.Done():
+					return
+				case <-t.C:
+					r.tick()
+				}
+			}
+		}()
+	})
+}
+
+// Stop 取消在途余额刷新并等待工作协程退出。
+func (r *KongPlanBalanceRefresher) Stop() {
+	if r == nil {
+		return
+	}
+	r.stopOnce.Do(func() {
+		if r.cancel != nil {
+			r.cancel()
 		}
-	}()
+		if r.done != nil {
+			<-r.done
+		}
+	})
+}
+
+// StopKongPlanBalanceRefresher 在进程退出时停止已启动的余额刷新器。
+func StopKongPlanBalanceRefresher() {
+	if r := kongPlanBalanceRefresherRunning.Swap(nil); r != nil {
+		r.Stop()
+	}
 }
 
 // kongRefreshDue 是一个该查的账号。
@@ -212,7 +255,11 @@ func (r *KongPlanBalanceRefresher) tick() {
 	}
 	st := rt.store.current()
 	cfg := *b
-	ctx, cancel := context.WithTimeout(context.Background(), kongRefreshTimeout)
+	parentCtx := r.ctx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parentCtx, kongRefreshTimeout)
 	defer cancel()
 	accounts, err := r.accounts.ListAllWithFilters(ctx, PlatformOpenAI, "", "", "", 0, "")
 	if err != nil {

@@ -208,18 +208,27 @@ func (s *OpenAIGatewayService) KongWSPersistentTurnAllowed(ctx context.Context, 
 
 // KongPersistentUnavailable 报告这次 persistent 请求选不到号是不是因为候选账号全都不接。候选含暂时不可用的账号：
 // 有接的账号、只是此刻忙或限流时返回 false，按平常的容量不足处理，让客户端重试。
-func (s *OpenAIGatewayService) KongPersistentUnavailable(ctx context.Context, groupID *int64, requestedModel string, requiredCapability OpenAIEndpointCapability) bool {
+func (s *OpenAIGatewayService) KongPersistentUnavailable(ctx context.Context, groupID *int64, requestedModel string, requiredCapability OpenAIEndpointCapability, platform string) bool {
 	if s == nil || s.accountRepo == nil || !KongIsPersistentContext(ctx) {
 		return false
 	}
 	requestedModel = strings.TrimSpace(requestedModel)
+	var platforms []string
+	if openAICompositePoolActive(ctx) {
+		platforms = activeCompositePoolPlatformsForDiagnosis(ctx)
+		if len(platforms) == 0 {
+			return false
+		}
+	} else {
+		platforms = []string{NormalizeOpenAICompatiblePlatform(platform)}
+	}
 	origGroupID := groupID
 	queryGroupID := groupID
 	includeGrouped := false
 	if s.cfg.UsesSharedSimpleModePool() {
 		queryGroupID, includeGrouped = nil, true
 	}
-	accounts, err := s.accountRepo.ListModelAvailabilityCandidates(ctx, queryGroupID, []string{PlatformOpenAI}, includeGrouped)
+	accounts, err := s.accountRepo.ListModelAvailabilityCandidates(ctx, queryGroupID, platforms, includeGrouped)
 	if err != nil {
 		return false
 	}
@@ -229,6 +238,11 @@ func (s *OpenAIGatewayService) KongPersistentUnavailable(ctx context.Context, gr
 	vetoed := false
 	for i := range accounts {
 		account := &accounts[i]
+		if source, ok := CompositeRouteSourceFromContext(ctx); ok && source == CompositeRouteSourceAccount {
+			if publicModel, modelOK := RequestedPublicModelFromContext(ctx); modelOK && !CompositeAccountMeetsClaimTier(ctx, account, publicModel) {
+				continue
+			}
+		}
 		if !openAISchedulingModelSupported(ctx, account, requestedModel, false) || !account.SupportsOpenAIEndpointCapability(requiredCapability) {
 			continue
 		}

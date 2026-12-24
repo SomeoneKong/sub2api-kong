@@ -831,8 +831,8 @@ func provideAppLifecycle(
 			service.StopKongFingerprintMonitor()
 			return nil
 		}},
-		{"KongDispatchBudget", func() error {
-			service.StopKongDispatchBudget()
+		{"KongPlanBalanceRefresher", func() error {
+			service.StopKongPlanBalanceRefresher()
 			return nil
 		}},
 	}
@@ -1035,6 +1035,10 @@ func provideAppLifecycle(
 					if openAIGateway != nil {
 						openAIGateway.StopKongDowngradeGuard()
 					}
+					return nil
+				}},
+				{"KongDispatchBudget", func() error {
+					service.StopKongDispatchBudget()
 					return nil
 				}},
 				{"UserPlatformQuotaUsageFlusher", func() error {

@@ -1941,6 +1941,11 @@ func normalizeOpenAIOAuthResponsesCompatibilityBody(body []byte) ([]byte, bool, 
 	}
 	// Only remove compatibility fields on input items (and prompt_cache_breakpoint on content parts), never same-named user content.
 	if hasBreakpoint || bytes.Contains(normalized, []byte("internal_chat_message_metadata_passthrough")) {
+		if !hasBreakpoint {
+			if input := parseRawJSONView(normalized).Get("input"); input.IsArray() && kongNoInputItemMetadataPassthrough(normalized, input) { // [kong] 见 DESIGN §3.9
+				return normalized, changed, nil
+			}
+		}
 		next, inputChanged, err := stripOpenAIInputFieldsAndContentBreakpoints(
 			normalized,
 			"internal_chat_message_metadata_passthrough",

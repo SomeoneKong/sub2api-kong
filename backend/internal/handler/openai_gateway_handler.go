@@ -858,7 +858,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 						return
 					}
 				}
-				if h.kongRejectPersistentUnavailable(c, apiKey.GroupID, forwardModel, requiredCapability, streamStarted) { // [kong] 候选账号全都不接 persistent
+				if h.kongRejectPersistentUnavailable(c, selectionCtx, apiKey.GroupID, forwardModel, requiredCapability, requestPlatform, streamStarted) { // [kong] 候选账号全都不接 persistent
 					return
 				}
 				cls := classifyNoAccountErrorFromGin(c, h.gatewayService, apiKey, reqModel, reqModel, requestPlatform)

@@ -116,17 +116,19 @@ func TestKongPersistentSwitch_NoAccountAccepts(t *testing.T) {
 			svc := newOpenAIImageSizeSchedulerTestService(mode, kongPersistentTestAccounts(groupID, false, false), nil, schedulerTestConcurrencyCache{})
 			_, _, err := svc.SelectAccountWithScheduler(persistent, &groupID, "", "", kongPersistentTestModel, nil, OpenAIUpstreamTransportAny, false)
 			require.ErrorIs(t, err, ErrNoAvailableAccounts)
-			require.True(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions))
-			require.False(t, svc.KongPersistentUnavailable(context.Background(), &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions), "普通请求不走这个说明")
+			require.True(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions, PlatformOpenAI))
+			require.False(t, svc.KongPersistentUnavailable(context.Background(), &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions, PlatformOpenAI), "普通请求不走这个说明")
+			// 显式路由到非 OpenAI 平台（如 Composite 路由到 Grok）且目标平台为空时，不得误用 OpenAI 禁用账号返回 persistent 400。
+			require.False(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions, PlatformGrok), "非 OpenAI 目标平台不应误用 OpenAI 账号判 persistent 不可用")
 
 			svc = newOpenAIImageSizeSchedulerTestService(mode, kongPersistentTestAccounts(groupID, false, nil), nil, schedulerTestConcurrencyCache{})
-			require.False(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions), "有接的账号、只是此刻选不到时按容量不足处理")
+			require.False(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions, PlatformOpenAI), "有接的账号、只是此刻选不到时按容量不足处理")
 
 			// 只能做 embeddings 的账号接不了这次请求，不能掩盖"全都不接"。
 			accounts := kongPersistentTestAccounts(groupID, false, nil)
 			accounts[1].Credentials = map[string]any{"openai_capabilities": []any{"embeddings"}}
 			svc = newOpenAIImageSizeSchedulerTestService(mode, accounts, nil, schedulerTestConcurrencyCache{})
-			require.True(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions))
+			require.True(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityChatCompletions, PlatformOpenAI))
 
 			// video_read：全局/分组未开视频桥时，仅账号 A 显式开视频桥但不接 persistent、账号 B 继承关闭视频桥但接 persistent，
 			// 两者交集为空，应判为 persistent 不可用而非容量不足。
@@ -135,12 +137,12 @@ func TestKongPersistentSwitch_NoAccountAccepts(t *testing.T) {
 			videoAccounts[0].Extra[CodexVideoReadBridgeExtraKey] = true
 			videoAccounts[1].Credentials = map[string]any{"chatgpt_account_id": "acct-b"}
 			svc = newOpenAIImageSizeSchedulerTestService(mode, videoAccounts, nil, schedulerTestConcurrencyCache{})
-			require.True(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityCodexVideoRead))
+			require.True(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityCodexVideoRead, PlatformOpenAI))
 
 			// 账号 B 也显式开启视频桥时，存在同时支持 video_read 与 persistent 的候选，此时按容量不足处理。
 			videoAccounts[1].Extra = map[string]any{CodexVideoReadBridgeExtraKey: true}
 			svc = newOpenAIImageSizeSchedulerTestService(mode, videoAccounts, nil, schedulerTestConcurrencyCache{})
-			require.False(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityCodexVideoRead))
+			require.False(t, svc.KongPersistentUnavailable(persistent, &groupID, kongPersistentTestModel, OpenAIEndpointCapabilityCodexVideoRead, PlatformOpenAI))
 		})
 	}
 }
