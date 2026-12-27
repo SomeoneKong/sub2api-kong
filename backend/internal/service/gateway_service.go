@@ -689,6 +689,8 @@ type AccountSelectionResult struct {
 	stickySessionBound bool
 	// preserveStickyBinding 标记本次选号为临时溢出，调用方准入后不得覆写既有粘性绑定。
 	preserveStickyBinding bool
+	// kongPlanReselectFrom 记录本次选号因计划规则暂停或 credits 入层而跳过的原绑定账号 ID。
+	kongPlanReselectFrom int64 // [kong]
 	// profitGate 携带本次选号真实生效的利润门（无门为 nil）。门安装在调度栈的
 	// 局部 ctx 上，handler 必须经 ContextWithSelectionProfitGate 重放后才能在
 	// 调度栈之外做抢槽后终检与准入后粘性绑定。

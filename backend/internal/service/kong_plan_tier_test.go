@@ -191,6 +191,47 @@ func TestKongPlanTier_PausePathsSkip7d(t *testing.T) {
 	require.True(t, paused)
 }
 
+func TestKongPlanTier_AutoPauseDisabledSuppressesBPathThreshold(t *testing.T) {
+	ctx := context.Background()
+	h := newKongPlanTierHarness(t)
+
+	t.Run("only_5h_disabled", func(t *testing.T) {
+		acc := h.account(99, 99)
+		acc.Extra["auto_pause_5h_disabled"] = true
+		require.Equal(t, 100.0, h.rt.windowThresholdPercent(ctx, acc, "5h", h.now))
+		require.Equal(t, 99.0, h.rt.windowThresholdPercent(ctx, acc, "7d", h.now))
+		require.True(t, h.rt.kongPlanReached7d(ctx, acc, h.now))
+	})
+
+	t.Run("only_7d_disabled", func(t *testing.T) {
+		acc := h.account(99, 99)
+		acc.Extra["auto_pause_7d_disabled"] = true
+		require.Equal(t, 99.0, h.rt.windowThresholdPercent(ctx, acc, "5h", h.now))
+		require.Equal(t, 100.0, h.rt.windowThresholdPercent(ctx, acc, "7d", h.now))
+		require.False(t, h.rt.kongPlanReached7d(ctx, acc, h.now), "7d 自动暂停禁用时 B 路径也不判到线")
+	})
+
+	t.Run("7d_disabled_keeps_auto_reset_threshold", func(t *testing.T) {
+		acc := h.account(95, 10)
+		acc.ID = 99 // 不在 credits 允许名单里，验证 A 路径自动用卡触发暂停
+		acc.Credentials["account_scheduling_threshold"] = 90
+		acc.Extra["auto_pause_7d_disabled"] = true
+		acc.Extra[OpenAIAutoResetCreditEnabledExtraKey] = true
+		acc.Extra[OpenAIAutoResetCredit7dThresholdExtraKey] = 0.94
+		acc.Extra[OpenAIAutoResetCredit5hDisabledExtraKey] = true
+		acc.Extra[OpenAIAutoResetCredit7dDisabledExtraKey] = false
+
+		require.Equal(t, 94.0, h.rt.windowThresholdPercent(ctx, acc, "7d", h.now), "跳过 B 路径 90，但保留自动用卡阈值 94")
+		require.True(t, h.rt.kongPlanReached7d(ctx, acc, h.now), "超过自动用卡阈值 94 时仍判 7d 到线")
+
+		paused, _ := shouldAutoPauseOpenAIAccountByQuota(ctx, acc)
+		require.True(t, paused, "A 路径在自动用卡阈值 94% 处仍触发暂停")
+		for _, c := range openAIThresholdCandidates(acc, h.now) {
+			require.NotEqual(t, "7d", c.window, "B 路径不应产出被禁用的 7d 候选")
+		}
+	})
+}
+
 func TestKongPlanAccountsView(t *testing.T) {
 	h := newKongPlanTierHarness(t)
 	pro := h.account(99, 0)

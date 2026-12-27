@@ -165,8 +165,9 @@ func (rt *kongPlanRuntime) windowThresholdPercent(ctx context.Context, account *
 	if window == "5h" {
 		a = t5
 	}
+	disabled := resolveAccountExtraBool(account.Extra, key)
 	cfg := kongPlanAutoResetConfig(account, window)
-	if !resolveAccountExtraBool(account.Extra, key) && a > 0 && !kongPlanAutoResetCardsReady(cfg, account, now) {
+	if !disabled && a > 0 && !kongPlanAutoResetCardsReady(cfg, account, now) {
 		limit = min(limit, a*100)
 	}
 	if cfg.Enabled {
@@ -182,8 +183,10 @@ func (rt *kongPlanRuntime) windowThresholdPercent(ctx context.Context, account *
 	if rt != nil && rt.thresholds != nil {
 		thresholds = rt.thresholds(ctx)
 	}
-	if b, ok := resolveEffectiveAccountSchedulingThreshold(account, thresholds, PlatformOpenAI); ok && b < 100 {
-		limit = min(limit, float64(b))
+	if !disabled {
+		if b, ok := resolveEffectiveAccountSchedulingThreshold(account, thresholds, PlatformOpenAI); ok && b < 100 {
+			limit = min(limit, float64(b))
+		}
 	}
 	return limit
 }
@@ -192,15 +195,18 @@ func (rt *kongPlanRuntime) windowThresholdPercent(ctx context.Context, account *
 // 这是两处判定的复刻（A：shouldAutoPauseOpenAIAccountByQuota，含自动用卡分支；B：EvaluateAccountSchedulingThreshold
 // 的 7d 候选），上游改那两处时要同步，windowThresholdPercent 同理。
 func (rt *kongPlanRuntime) kongPlanReached7d(ctx context.Context, account *Account, now time.Time) bool {
+	disabled := resolveAccountExtraBool(account.Extra, "auto_pause_7d_disabled")
 	if u, ok := resolveOpenAIQuotaUtilization(account.Extra, "7d", now); ok {
 		cfg := kongPlanAutoResetConfig(account, "7d")
 		if cfg.Enabled && cfg.Threshold7d > 0 && u >= cfg.Threshold7d {
 			return true
 		}
-		disabled := resolveAccountExtraBool(account.Extra, "auto_pause_7d_disabled")
 		if _, t7 := resolveOpenAIQuotaAutoPauseThresholds(ctx, account); !disabled && t7 > 0 && u >= t7 && !kongPlanAutoResetCardsReady(cfg, account, now) {
 			return true
 		}
+	}
+	if disabled {
+		return false
 	}
 	var thresholds map[string]int
 	if rt != nil && rt.thresholds != nil {

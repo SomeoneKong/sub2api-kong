@@ -1057,6 +1057,9 @@ func (s *OpenAIGatewayService) bindLegacyStickyCandidate(ctx context.Context, gr
 	if sessionHash == "" || account == nil || gatewayProfitControlGateActive(ctx) || !s.isOpenAIAccountTransportCompatible(account, transport) {
 		return
 	}
+	if s.kongPlanReplaceBinding(ctx, groupID, sessionHash, account.ID) { // [kong] 计划换号：条件替换，避免覆盖并发换号结果
+		return
+	}
 	_ = s.setStickySessionAccountID(ctx, groupID, sessionHash, account.ID, openaiStickySessionTTL)
 }
 
@@ -1179,7 +1182,7 @@ func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID 
 		return nil, false
 	}
 	if !s.kongPlanReuseSticky(ctx, groupID, sessionHash, account, true) { // [kong] 暂停或入层之前的绑定：不删绑定
-		return nil
+		return nil, false
 	}
 
 	// 刷新会话 TTL 并返回账号
@@ -1330,6 +1333,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		}
 	}
 	ctx = withOpenAIImageSizeStickyAccount(ctx, stickyAccountID)
+	ctx, kongReselectCell := kongPlanWithReselectCell(ctx)                             // [kong] 请求级记录计划换号旧账号
 	if (s.concurrencyService == nil || !cfg.LoadBatchEnabled) && !kongPlanInEffect() { // [kong] 计划输入生效时走完整的尝试循环
 		account, stickyHit, preserveSticky, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, requiredImageCapability, preferLowUpstreamRate, requiredTransport)
 		if err != nil {
@@ -1643,7 +1647,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport)
 					}
 				}
-				return markPreserveStickyBinding(selection, stickySpillover), true, nil
+				return kongMarkPlanReselect(markPreserveStickyBinding(selection, stickySpillover), kongReselectCell), true, nil
 			}
 		}
 		return nil, true, nil
@@ -1697,7 +1701,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, selection.Account, requiredTransport)
 					}
 				}
-				return markPreserveStickyBinding(selection, stickySpillover), nil
+				return kongMarkPlanReselect(markPreserveStickyBinding(selection, stickySpillover), kongReselectCell), nil
 			}
 		}
 	} else {
@@ -1756,7 +1760,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 				continue
 			}
 		}
-		return markPreserveStickyBinding(selection, stickySpillover), nil
+		return kongMarkPlanReselect(markPreserveStickyBinding(selection, stickySpillover), kongReselectCell), nil
 	}
 
 	if requireCompact && baseCandidateCount > 0 {

@@ -67,6 +67,12 @@ func KongApplyCodexReasoningIncluded(c *gin.Context, upstream http.Header) {
 	if c == nil || c.Writer == nil {
 		return
 	}
+	// compact 保活启动前已预写过；此时 writer 已被保活包装，再读 Header() 会提前停拍。
+	if upstream == nil {
+		if _, active := c.Get(openAICompactSSEKeepaliveKey); active {
+			return
+		}
+	}
 	if value := kongCodexReasoningIncludedValue(c.Request, upstream, kongCodexReasoningIncludedEnabled()); value != "" {
 		c.Writer.Header().Set(kongCodexReasoningIncludedHeader, value)
 	}

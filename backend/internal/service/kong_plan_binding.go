@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -44,6 +45,59 @@ type kongPlanReselect struct {
 }
 
 var kongPlanPendingReselects = &kongPlanReselects{m: map[string]kongPlanReselect{}}
+
+type kongPlanReselectCtxKey struct{}
+
+// kongPlanWithReselectCell 在单次选号上下文里放一个请求级单元，记录本次选号因计划换号跳过的旧账号，
+// 避免并发请求共享 kongPlanPendingReselects 时提前消费彼此的旧账号记录。
+func kongPlanWithReselectCell(ctx context.Context) (context.Context, *atomic.Int64) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cell := &atomic.Int64{}
+	return context.WithValue(ctx, kongPlanReselectCtxKey{}, cell), cell
+}
+
+func kongPlanNoteReselect(ctx context.Context, groupID int64, key string, from int64, now time.Time) {
+	if ctx != nil {
+		if cell, ok := ctx.Value(kongPlanReselectCtxKey{}).(*atomic.Int64); ok && cell != nil {
+			cell.Store(from)
+		}
+	}
+	kongPlanPendingReselects.note(groupID, key, from, now)
+}
+
+func kongPlanReselectFromCtx(ctx context.Context) (int64, bool) {
+	if ctx == nil {
+		return 0, false
+	}
+	if cell, ok := ctx.Value(kongPlanReselectCtxKey{}).(*atomic.Int64); ok && cell != nil {
+		if from := cell.Load(); from > 0 {
+			return from, true
+		}
+	}
+	return 0, false
+}
+
+func kongMarkPlanReselect(sel *AccountSelectionResult, cell *atomic.Int64) *AccountSelectionResult {
+	if sel != nil && cell != nil {
+		sel.kongPlanReselectFrom = cell.Load()
+	}
+	return sel
+}
+
+// KongPlanReselectCtx 将选号结果里携带的计划换号旧账号放进上下文，供准入后条件替换绑定读取。
+func KongPlanReselectCtx(ctx context.Context, sel *AccountSelectionResult) context.Context {
+	if sel == nil || sel.kongPlanReselectFrom <= 0 {
+		return ctx
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cell := &atomic.Int64{}
+	cell.Store(sel.kongPlanReselectFrom)
+	return context.WithValue(ctx, kongPlanReselectCtxKey{}, cell)
+}
 
 func kongPlanReselectKey(groupID int64, key string) string {
 	return strconv.FormatInt(groupID, 10) + "|" + key
@@ -180,7 +234,7 @@ func (s *OpenAIGatewayService) kongPlanReuseSticky(ctx context.Context, groupID 
 	if s.kongPlanLeaveRulePaused(ctx, rt, groupID, res, now) {
 		// 计划规则暂停的账号只作兜底：有正常账号能接就换走，最终准入后条件替换绑定（kong_plan_rule_pause.go）。
 		if key := s.openAISessionCacheKey(ownerHash); reselect && key != "" {
-			kongPlanPendingReselects.note(derefGroupID(groupID), key, account.ID, now)
+			kongPlanNoteReselect(ctx, derefGroupID(groupID), key, account.ID, now)
 		}
 		return false
 	}
@@ -195,7 +249,7 @@ func (s *OpenAIGatewayService) kongPlanReuseSticky(ctx context.Context, groupID 
 				kongPlanWarn("kong plan: 会话标记读取失败，照常复用绑定", "account_id", account.ID, "error", err)
 			} else if !found {
 				if reselect {
-					kongPlanPendingReselects.note(derefGroupID(groupID), key, account.ID, now)
+					kongPlanNoteReselect(ctx, derefGroupID(groupID), key, account.ID, now)
 				}
 				return false
 			}
@@ -222,7 +276,10 @@ func (s *OpenAIGatewayService) kongPlanReplaceBinding(ctx context.Context, group
 	if key == "" {
 		return false
 	}
-	from, ok := kongPlanPendingReselects.take(derefGroupID(groupID), key, now)
+	from, ok := kongPlanReselectFromCtx(ctx)
+	if !ok {
+		from, ok = kongPlanPendingReselects.take(derefGroupID(groupID), key, now)
+	}
 	if !ok || from == accountID {
 		return false
 	}
@@ -230,12 +287,14 @@ func (s *OpenAIGatewayService) kongPlanReplaceBinding(ctx context.Context, group
 	if err := s.kongPlanMarkSession(ctx, groupID, key, accountID, ttl); err != nil {
 		return true
 	}
-	replaced, err := rt.bindings.ReplaceSessionBinding(ctx, derefGroupID(groupID), key, from, accountID, ttl)
+	_, err := rt.bindings.ReplaceSessionBinding(ctx, derefGroupID(groupID), key, from, accountID, ttl)
 	if err != nil {
 		kongPlanWarn("kong plan: 入层换号的绑定替换失败", "from", from, "to", accountID, "error", err)
 		return false
 	}
-	return replaced
+	// 只要 Redis 条件替换脚本正常返回（无论当前值仍为 from 并替换成功，还是已被并发请求改走而未替换），
+	// 都视为已处理，禁止调用方再退回无条件普通绑定覆盖新值。
+	return true
 }
 
 // kongPlanReuseResponse 是续接复用前的两项检查：入层之前产出的响应（账号在 credits 层而没有续接标记）跳过，

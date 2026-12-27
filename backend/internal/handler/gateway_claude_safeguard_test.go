@@ -103,7 +103,10 @@ func TestOpenAIGatewayHandler_RecordCyberPolicyAndOpenAISafetyCapturePrompt(t *t
 	gin.SetMode(gin.TestMode)
 	modRepo := &captureModerationRepo{}
 	cmSvc := service.NewContentModerationService(
-		&staticHandlerSettingRepo{values: map[string]string{service.SettingKeyRiskControlEnabled: "true"}},
+		&staticHandlerSettingRepo{values: map[string]string{
+			service.SettingKeyRiskControlEnabled:      "true",
+			service.SettingKeyContentModerationConfig: `{"cyber_policy_exclude_from_ban_count":false}`, // [kong] 默认不计入封号，显式开启以测计次路径
+		}},
 		modRepo, nil, nil, nil, nil, nil, nil,
 	)
 	t.Cleanup(cmSvc.Stop)
@@ -335,7 +338,10 @@ func TestGatewayHandler_RecordOpenAISafetyOnNonClaudeAnthropicRefusal(t *testing
 	gin.SetMode(gin.TestMode)
 	modRepo := &captureModerationRepo{}
 	cmSvc := service.NewContentModerationService(
-		&staticHandlerSettingRepo{values: map[string]string{service.SettingKeyRiskControlEnabled: "true"}},
+		&staticHandlerSettingRepo{values: map[string]string{
+			service.SettingKeyRiskControlEnabled:      "true",
+			service.SettingKeyContentModerationConfig: `{"cyber_policy_exclude_from_ban_count":false}`, // [kong] 默认不计入封号，显式开启以测计次路径
+		}},
 		modRepo, nil, nil, nil, nil, nil, nil,
 	)
 	t.Cleanup(cmSvc.Stop)
@@ -379,7 +385,10 @@ func TestOpenAIGatewayHandler_ImageGeneration400SafetyExcludedFromBanCount(t *te
 	gin.SetMode(gin.TestMode)
 	modRepo := &captureModerationRepo{}
 	cmSvc := service.NewContentModerationService(
-		&staticHandlerSettingRepo{values: map[string]string{service.SettingKeyRiskControlEnabled: "true"}},
+		&staticHandlerSettingRepo{values: map[string]string{
+			service.SettingKeyRiskControlEnabled:      "true",
+			service.SettingKeyContentModerationConfig: `{"cyber_policy_exclude_from_ban_count":false}`, // [kong] 默认不计入封号，显式开启以测计次路径
+		}},
 		modRepo, nil, nil, nil, nil, nil, nil,
 	)
 	t.Cleanup(cmSvc.Stop)

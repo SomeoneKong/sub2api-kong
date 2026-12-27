@@ -177,7 +177,7 @@ type ContentModerationConfig struct {
 	// CyberPolicyExcludeFromBanCount 为 true 时，上游安全/护栏拒绝（cyber_policy、claude_safeguard、
 	// openai_safety）不参与自动封号计数：当次不判定封号，且历史上游拒绝行在
 	// CountFlaggedByUserSince 中被排除（生图 image_safety 始终仅留证不计入封号）。
-	// 默认 false（计入，与默认封号策略一致；旧配置 JSON 无此字段时反序列化为 false）。
+	// [kong] 本 fork 默认 true（上游安全拒绝不计入自动封号）；显式设为 false 时才计入。
 	CyberPolicyExcludeFromBanCount bool `json:"cyber_policy_exclude_from_ban_count"`
 }
 
@@ -2469,7 +2469,7 @@ func defaultContentModerationConfig() *ContentModerationConfig {
 			Type:   ContentModerationModelFilterAll,
 			Models: []string{},
 		},
-		CyberPolicyExcludeFromBanCount: false,
+		CyberPolicyExcludeFromBanCount: true, // [kong] 默认不将上游安全拒绝计入自动封号
 	}
 }
 

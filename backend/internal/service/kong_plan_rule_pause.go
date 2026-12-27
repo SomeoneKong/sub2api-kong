@@ -41,7 +41,7 @@ func (s *OpenAIGatewayService) kongPlanHasNormalCandidate(ctx context.Context, r
 	cands := make([]cand, 0, len(accounts))
 	for i := range accounts {
 		a := &accounts[i]
-		if a.ID == exclude || !a.IsOpenAIOAuth() || !rt.serviceable(ctx, a, now) {
+		if a.ID == exclude || !a.IsOpenAIOAuth() || !rt.serviceable(ctx, a, now) || kongPersistentVetoed(ctx, a) {
 			continue
 		}
 		res := rt.tier(ctx, a, now)
@@ -129,5 +129,6 @@ func (s *OpenAIGatewayService) KongPlanWSRuleTurnAllowed(ctx context.Context, gr
 	if err != nil {
 		current = account
 	}
-	return !s.kongPlanLeaveRulePaused(ctx, rt, groupID, rt.tier(ctx, current, now), now)
+	turnCtx := KongWithPersistentRequest(ctx, payload)
+	return !s.kongPlanLeaveRulePaused(turnCtx, rt, groupID, rt.tier(turnCtx, current, now), now)
 }

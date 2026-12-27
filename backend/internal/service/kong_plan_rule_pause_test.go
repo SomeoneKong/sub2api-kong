@@ -52,7 +52,11 @@ func newKongRulePauseHarness(t *testing.T, pausedJSON string) (*kongPlanSelHarne
 	accounts := []Account{th.selAccount(1, 1, 0, 80), th.selAccount(2, 5, 1, 50)}
 	entries := fmt.Sprintf(`[{"id": 1, "tier": "normal"%s}, {"id": 2, "tier": "normal"}]`, pausedJSON)
 	h := newKongPlanSelHarness(t, accounts, stubConcurrencyCache{}, entries)
+	if h.sess.sticky.sessionBindings == nil {
+		h.sess.sticky.sessionBindings = map[string]int64{}
+	}
 	fake := newKongPlanFakeBindings()
+	fake.sticky = h.sess.sticky.sessionBindings
 	h.rt.bindings = fake
 	kongPlanPendingReselects.m = map[string]kongPlanReselect{}
 	return h, fake
@@ -60,18 +64,18 @@ func newKongRulePauseHarness(t *testing.T, pausedJSON string) (*kongPlanSelHarne
 
 func TestKongPlanRulePause_StickyMovesWhenNormalAccountHasRoom(t *testing.T) {
 	h, fake := newKongRulePauseHarness(t, `, "paused": true, "paused_by": "rule"`)
-	h.sess.sticky.sessionBindings = map[string]int64{"openai:s1": 1}
+	h.sess.sticky.sessionBindings["openai:s1"] = 1
 
 	sel := h.sess.selectAccount(t, context.Background(), "s1")
 	require.Equal(t, int64(2), sel.Account.ID, "有正常账号能接：不复用规则暂停的绑定")
-	from, ok := kongPlanPendingReselects.take(1, "openai:s1", h.now)
-	require.True(t, ok)
-	require.Equal(t, int64(1), from, "记下换号的旧账号，最终准入后条件替换绑定")
-
-	kongPlanPendingReselects.note(1, "openai:s1", 1, h.now)
-	group := int64(1)
-	require.NoError(t, h.sess.svc.BindStickySessionAfterProfitAdmission(context.Background(), &group, "s1", 2))
+	require.Equal(t, int64(2), h.sess.sticky.sessionBindings["openai:s1"], "第 2 层经条件替换写为新账号")
 	require.Equal(t, []string{"1|openai:s1|1->2"}, fake.replaced)
+	require.Equal(t, int64(1), sel.kongPlanReselectFrom)
+
+	// 准入后条件替换遇到绑定已变为 2 时不再覆盖
+	group := int64(1)
+	require.NoError(t, h.sess.svc.BindStickySessionAfterProfitAdmission(KongPlanReselectCtx(context.Background(), sel), &group, "s1", 3))
+	require.Equal(t, int64(2), h.sess.sticky.sessionBindings["openai:s1"])
 }
 
 func TestKongPlanRulePause_StickyStaysWhenNoNormalAccountHasRoom(t *testing.T) {
@@ -117,6 +121,25 @@ func TestKongPlanRulePause_WSTurn(t *testing.T) {
 
 	h.sess.cache.put(2, "other")
 	require.True(t, svc.KongPlanWSRuleTurnAllowed(ctx, &group, &paused, 2, userTurn), "正常账号都接不住：照常在原账号跑")
+}
+
+func TestKongPlanRulePause_PersistentSkipsNonPersistentCandidate(t *testing.T) {
+	th := newKongPlanTierHarness(t)
+	acc1 := th.selAccount(1, 1, 0, 80)
+	acc2 := th.selAccount(2, 5, 1, 50)
+	acc2.Extra[KongPersistentEnabledExtraKey] = false
+	accounts := []Account{acc1, acc2}
+	h := newKongPlanSelHarness(t, accounts, stubConcurrencyCache{}, `[{"id": 1, "tier": "normal", "paused": true, "paused_by": "rule"}, {"id": 2, "tier": "normal"}]`)
+	svc := h.sess.svc
+	ctx := context.Background()
+	group := int64(1)
+	persistentTurn := []byte(`{"type":"response.create","model":"gpt-6.3-astra","reasoning":{"effort":"disabled"},"input":[{"type":"message","role":"user","content":"next"}]}`)
+	normalTurn := []byte(`{"type":"response.create","model":"gpt-6.3-astra","reasoning":{"effort":"high"},"input":[{"type":"message","role":"user","content":"next"}]}`)
+
+	require.True(t, svc.KongPlanWSRuleTurnAllowed(ctx, &group, &acc1, 2, persistentTurn), "唯一正常账号不接 persistent 时不应误关原连接")
+	require.False(t, svc.KongPlanWSRuleTurnAllowed(ctx, &group, &acc1, 2, normalTurn), "普通档位仍由正常账号接替")
+	require.False(t, svc.kongPlanHasNormalCandidate(KongWithPersistentRequest(ctx, persistentTurn), h.rt, &group, 1, h.now))
+	require.True(t, svc.kongPlanHasNormalCandidate(ctx, h.rt, &group, 1, h.now))
 }
 
 // 排队把负载率推到 100%（在途 + 排队 ≥ 负载因子）的账号不算能接，与选号同一口径。

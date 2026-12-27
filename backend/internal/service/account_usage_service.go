@@ -1193,12 +1193,8 @@ func applyExtraToUsage(usage *UsageInfo, extra map[string]any, now time.Time) {
 			usage.UpdatedAt = &observedAt
 		}
 	}
-	if progress := buildCodexUsageProgressFromExtra(extra, "5h", now); progress != nil {
-		usage.FiveHour = progress
-	}
-	if progress := buildCodexUsageProgressFromExtra(extra, "7d", now); progress != nil {
-		usage.SevenDay = progress
-	}
+	usage.FiveHour = buildCodexUsageProgressFromExtra(extra, "5h", now) // [kong] 单窗口清空后同步清掉旧指针
+	usage.SevenDay = buildCodexUsageProgressFromExtra(extra, "7d", now)
 }
 
 // errorCodeQuotaRefreshFailed 标记 OpenAI OAuth 额度主动刷新失败：返回值仍是上次
@@ -1206,9 +1202,9 @@ func applyExtraToUsage(usage *UsageInfo, extra map[string]any, now time.Time) {
 const errorCodeQuotaRefreshFailed = "quota_refresh_failed"
 
 func hasOpenAIQuotaObservation(updates map[string]any) bool {
-	_, has5h := updates["codex_5h_used_percent"]
-	_, has7d := updates["codex_7d_used_percent"]
-	return has5h || has7d
+	v5, has5h := updates["codex_5h_used_percent"]
+	v7, has7d := updates["codex_7d_used_percent"]
+	return (has5h && v5 != nil) || (has7d && v7 != nil) // [kong] 清空用的 nil 不算有效观测
 }
 
 func (s *AccountUsageService) getGeminiUsage(ctx context.Context, account *Account) (*UsageInfo, error) {
@@ -1833,7 +1829,7 @@ func buildCodexUsageProgressFromExtra(extra map[string]any, window string, now t
 	}
 
 	usedRaw, ok := extra[usedPercentKey]
-	if !ok {
+	if !ok || usedRaw == nil { // [kong] 单周窗口清空写入 JSON null，不按 0% 构造 5h 窗口
 		return nil
 	}
 

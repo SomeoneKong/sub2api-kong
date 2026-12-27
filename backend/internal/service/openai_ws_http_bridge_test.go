@@ -2471,7 +2471,7 @@ func TestProxyOpenAIWSHTTPBridgeTurn_InvalidEncryptedLineage(t *testing.T) {
 		_, err := svc.proxyOpenAIWSHTTPBridgeTurn(
 			context.Background(), c, account, "test-token", payload, len(payload),
 			"gpt-6.3-astra", "", "", "", "", 1,
-			nil,
+			nil, "",
 			func([]byte) error { return nil },
 		)
 		return svc, err

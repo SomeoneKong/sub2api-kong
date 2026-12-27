@@ -43,6 +43,22 @@ func TestKongIsPersistentRequest(t *testing.T) {
 		"disabled high then unknown":   {`{"model":"gpt-6.3-astra","input":[{"type":"configuration_update","reasoning":{"effort":"disabled"}},{"type":"configuration_update","reasoning":{"effort":"high"}},{"type":"configuration_update","reasoning":{"effort":"unknown"}}]}`, false},
 		"top disabled plus unknown":    {`{"model":"gpt-6.3-astra","reasoning":{"effort":"disabled"},"input":[{"type":"configuration_update","reasoning":{"effort":"unknown"}}]}`, true},
 		"non-effort update ignored":    {`{"model":"gpt-6.3-astra","reasoning":{"effort":"disabled"},"input":[{"type":"configuration_update","text":{"verbosity":"low"}}]}`, true},
+		"persistent obj overridden by high update": {
+			`{"model":"gpt-6.3-astra","reasoning":{"experimental":{"persistent":{"deadline":"24h"}}},"input":[{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
+			false,
+		},
+		"persistent obj kept by disabled update": {
+			`{"model":"gpt-6.3-astra","reasoning":{"experimental":{"persistent":{"deadline":"24h"}}},"input":[{"type":"configuration_update","reasoning":{"effort":"disabled"}}]}`,
+			true,
+		},
+		"persistent obj high then unknown update": {
+			`{"model":"gpt-6.3-astra","reasoning":{"experimental":{"persistent":{"deadline":"24h"}}},"input":[{"type":"configuration_update","reasoning":{"effort":"high"}},{"type":"configuration_update","reasoning":{"effort":"unknown"}}]}`,
+			false,
+		},
+		"persistent obj plus top high without update": {
+			`{"model":"gpt-6.3-astra","reasoning":{"effort":"high","experimental":{"persistent":{"deadline":"24h"}}},"input":[]}`,
+			true,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Equal(t, tc.want, kongIsPersistentRequest([]byte(tc.body)))

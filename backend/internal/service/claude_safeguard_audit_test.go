@@ -871,7 +871,7 @@ func TestUpstreamRefusals_UnifiedAutoBanPolicyAcrossOpenAIAndClaude(t *testing.T
 	svc := NewContentModerationService(
 		&contentModerationTestSettingRepo{values: map[string]string{
 			SettingKeyRiskControlEnabled:      "true",
-			SettingKeyContentModerationConfig: `{"enabled":false,"mode":"off","all_groups":true,"auto_ban_enabled":true,"ban_threshold":3,"violation_window_hours":24}`,
+			SettingKeyContentModerationConfig: `{"enabled":false,"mode":"off","all_groups":true,"auto_ban_enabled":true,"ban_threshold":3,"violation_window_hours":24,"cyber_policy_exclude_from_ban_count":false}`, // [kong] 默认不计入封号，显式开启以测统一封号路径
 		}},
 		repo, nil, nil, userRepo, nil, nil, nil,
 	)

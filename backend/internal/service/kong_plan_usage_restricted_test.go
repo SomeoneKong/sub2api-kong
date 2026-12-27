@@ -65,3 +65,48 @@ func TestKongRestrictedOpenAIUsageProbe(t *testing.T) {
 		t.Fatal("返回前应已同步落库")
 	}
 }
+
+func TestKongRestrictedOpenAIUsageProbe_Single7dClears5hWithoutFakeZero(t *testing.T) {
+	const id = 902
+	a := &Account{ID: id, Platform: PlatformOpenAI, Type: AccountTypeOAuth, GroupIDs: []int64{1},
+		Credentials: map[string]any{"access_token": "test-token", "chatgpt_account_id": "test-account"},
+		Extra: map[string]any{
+			"codex_5h_used_percent":   25.0,
+			"codex_5h_window_minutes": 300,
+			"codex_7d_used_percent":   40.0,
+			"codex_7d_window_minutes": 10080,
+		}}
+	updates := make(chan map[string]any, 1)
+	repo := &sparkShadowUsageTestRepo{accounts: map[int64]*Account{id: a}, updateExtraCh: updates}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if !strings.HasSuffix(r.URL.Path, "/usage") {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"rate_limit":{"primary_window":{"used_percent":55,"limit_window_seconds":604800,"reset_after_seconds":86400}},"rate_limit_reset_credits":{"available_count":0}}`))
+	}))
+	defer upstream.Close()
+	quota := NewOpenAIQuotaService(repo, nil, NewOpenAITokenProvider(repo, nil, nil), newQuotaRedirectingFactory(upstream), nil)
+	svc := &AccountUsageService{accountRepo: repo, openAIQuotaService: quota, cache: NewUsageCache()}
+
+	usage, err := svc.GetUsageForAccount(scopedStatisticsServiceContext("accounts.usage.read"), a, true)
+	require.NoError(t, err)
+	require.Equal(t, "active", usage.Source)
+	require.Nil(t, usage.FiveHour, "单周窗口清空后的 nil 5h 字段不得被解析为 0%")
+	require.NotNil(t, usage.SevenDay)
+	require.EqualValues(t, 55, usage.SevenDay.Utilization)
+
+	// 再次直接从 extra 读取（模拟 JSONB 保留 null 键后从库读回）也不应构造 5h 窗口。
+	usage2 := &UsageInfo{Source: "passive"}
+	applyExtraToUsage(usage2, a.Extra, time.Now())
+	require.Nil(t, usage2.FiveHour)
+	require.NotNil(t, usage2.SevenDay)
+
+	// 真实的 5h 0% 仍被正常识别，而只有 nil 清空键不算有效观测。
+	require.False(t, hasOpenAIQuotaObservation(map[string]any{"codex_5h_used_percent": nil}))
+	require.True(t, hasOpenAIQuotaObservation(map[string]any{"codex_5h_used_percent": 0.0}))
+	realZero := buildCodexUsageProgressFromExtra(map[string]any{"codex_5h_used_percent": 0.0}, "5h", time.Now())
+	require.NotNil(t, realZero)
+	require.EqualValues(t, 0, realZero.Utilization)
+}

@@ -90,6 +90,7 @@ func StartOpenAICompactSSEKeepalive(c *gin.Context, interval time.Duration) func
 	if !openAICompactClientWantsStream(c) {
 		return func() {}
 	}
+	KongApplyCodexReasoningIncluded(c, nil) // [kong] compact 保活会包装 writer 并可能先提交响应头，先预写头再起保活
 	return startOpenAISSEKeepalive(c, interval)
 }
 

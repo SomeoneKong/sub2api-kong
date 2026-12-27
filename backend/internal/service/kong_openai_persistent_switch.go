@@ -51,10 +51,14 @@ func kongIsPersistentRequest(body []byte) bool {
 	if !kongMayContainPersistentToken(body) {
 		return false
 	}
-	if strings.EqualFold(kongEffectivePersistentEffortFromBody(body), kongPersistentWireEffort) {
+	if _, latest := latestResponsesInputEffort(body, kongRecognizedPersistentEffort); latest != "" {
+		return strings.EqualFold(latest, kongPersistentWireEffort)
+	}
+	effort, hasExperimentalPersistent := kongTopLevelPersistentSignals(body)
+	if hasExperimentalPersistent {
 		return true
 	}
-	return parseRawJSONView(body).Get("reasoning.experimental.persistent").IsObject()
+	return strings.EqualFold(effort, kongPersistentWireEffort)
 }
 
 // kongMayContainPersistentToken 是保守预判：只在能证明报文绝不可能解码出 disabled（与 strings.EqualFold 同口径，
@@ -119,32 +123,31 @@ func kongRecognizedPersistentEffort(effort string) bool {
 	return normalizeReasoningEffortMappingSource(effort) != "" || strings.EqualFold(effort, kongPersistentWireEffort)
 }
 
-func kongEffectivePersistentEffortFromBody(body []byte) string {
-	if _, latest := latestResponsesInputEffort(body, kongRecognizedPersistentEffort); latest != "" {
-		return latest
-	}
+func kongTopLevelPersistentSignals(body []byte) (string, bool) {
 	root := parseRawJSONView(body)
 	if !root.IsObject() {
-		return ""
+		return "", false
 	}
 	var (
-		reasoningEffort    string
-		reasoningEffortTop string
-		outputConfigEffort string
-		seenReasoning      bool
-		seenReasoningTop   bool
-		seenOutputConfig   bool
+		reasoningEffort           string
+		reasoningEffortTop        string
+		outputConfigEffort        string
+		hasExperimentalPersistent bool
+		seenReasoning             bool
+		seenReasoningTop          bool
+		seenOutputConfig          bool
 	)
 	root.ForEach(func(key, value gjson.Result) bool {
 		switch key.String() {
 		case "reasoning":
+			if !hasExperimentalPersistent && value.Get("experimental.persistent").IsObject() {
+				hasExperimentalPersistent = true
+				return false
+			}
 			if !seenReasoning {
 				if effort := value.Get("effort"); effort.Exists() {
 					seenReasoning = true
 					reasoningEffort = strings.TrimSpace(effort.String())
-					if reasoningEffort != "" {
-						return false
-					}
 				}
 			}
 		case "reasoning_effort":
@@ -160,15 +163,18 @@ func kongEffectivePersistentEffortFromBody(body []byte) string {
 				}
 			}
 		}
-		return !seenReasoning || !seenReasoningTop || !seenOutputConfig
+		return true
 	})
+	if hasExperimentalPersistent {
+		return "", true
+	}
 	if reasoningEffort != "" {
-		return reasoningEffort
+		return reasoningEffort, false
 	}
 	if reasoningEffortTop != "" {
-		return reasoningEffortTop
+		return reasoningEffortTop, false
 	}
-	return outputConfigEffort
+	return outputConfigEffort, false
 }
 
 // KongIsPersistentContext 报告 ctx 是否带着 persistent 请求的标记。

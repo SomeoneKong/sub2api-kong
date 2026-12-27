@@ -18,6 +18,7 @@ type kongPlanFakeBindings struct {
 	sessions  map[string]time.Duration
 	markedAt  map[string]time.Time
 	responses map[string]time.Duration
+	sticky    map[string]int64
 	replaced  []string
 	markErr   error
 	touchErr  error
@@ -76,6 +77,12 @@ func (f *kongPlanFakeBindings) HasResponse(_ context.Context, groupID int64, res
 
 func (f *kongPlanFakeBindings) ReplaceSessionBinding(_ context.Context, groupID int64, key string, from, to int64, _ time.Duration) (bool, error) {
 	f.replaced = append(f.replaced, fmt.Sprintf("%d|%s|%d->%d", groupID, key, from, to))
+	if f.sticky != nil {
+		if cur, ok := f.sticky[key]; !ok || cur != from {
+			return false, nil
+		}
+		f.sticky[key] = to
+	}
 	return true, nil
 }
 
@@ -85,33 +92,54 @@ func newKongPlanBindingHarness(t *testing.T, bindings map[string]int64) (*kongPl
 	th := newKongPlanTierHarness(t)
 	accounts := []Account{th.selAccount(1, 1, 0, 99), th.selAccount(2, 5, 0, 50)}
 	h := newKongPlanSelHarness(t, accounts, stubConcurrencyCache{}, "["+th.creditsEntry(1, 1)+"]", 1)
+	if h.sess.sticky.sessionBindings == nil {
+		h.sess.sticky.sessionBindings = map[string]int64{}
+	}
 	for k, v := range bindings {
 		h.sess.sticky.sessionBindings[k] = v
 	}
 	fake := newKongPlanFakeBindings()
+	fake.sticky = h.sess.sticky.sessionBindings
 	h.rt.bindings = fake
 	kongPlanPendingReselects.m = map[string]kongPlanReselect{}
 	return h, fake
 }
 
 func TestKongPlanSticky_BindingBeforeEntryReselectsOnce(t *testing.T) {
-	h, fake := newKongPlanBindingHarness(t, nil)
-	h.sess.sticky.sessionBindings = map[string]int64{"openai:s1": 1}
+	h, fake := newKongPlanBindingHarness(t, map[string]int64{"openai:s1": 1})
 
 	sel := h.sess.selectAccount(t, context.Background(), "s1")
 	require.Equal(t, int64(2), sel.Account.ID, "入层之前的绑定不复用，第一层的账号先于 credits")
-	require.Equal(t, int64(2), h.sess.sticky.sessionBindings["openai:s1"], "第 2 层按新账号绑定")
-	from, ok := kongPlanPendingReselects.take(1, "openai:s1", h.now)
-	require.True(t, ok)
-	require.Equal(t, int64(1), from, "记下入层换号的旧账号")
-
-	// 最终准入后的绑定：条件替换旧绑定
-	kongPlanPendingReselects.note(1, "openai:s1", 1, h.now)
-	group := int64(1)
-	require.NoError(t, h.sess.svc.BindStickySessionAfterProfitAdmission(context.Background(), &group, "s1", 2))
+	require.Equal(t, int64(2), h.sess.sticky.sessionBindings["openai:s1"], "第 2 层经条件替换按新账号绑定")
 	require.Equal(t, []string{"1|openai:s1|1->2"}, fake.replaced)
-	_, ok = kongPlanPendingReselects.take(1, "openai:s1", h.now)
-	require.False(t, ok, "记录用过即删")
+	require.Equal(t, int64(1), sel.kongPlanReselectFrom, "选号结果携带本次换号的旧账号")
+}
+
+func TestKongPlanSticky_ConcurrentReselectDoesNotOverwriteNewerBinding(t *testing.T) {
+	th := newKongPlanTierHarness(t)
+	accounts := []Account{th.selAccount(1, 1, 0, 99), th.selAccount(2, 2, 0, 50), th.selAccount(3, 5, 0, 50)}
+	h := newKongPlanSelHarness(t, accounts, stubConcurrencyCache{}, "["+th.creditsEntry(1, 1)+"]", 1)
+	if h.sess.sticky.sessionBindings == nil {
+		h.sess.sticky.sessionBindings = map[string]int64{}
+	}
+	h.sess.sticky.sessionBindings["openai:s1"] = 1
+	fake := newKongPlanFakeBindings()
+	fake.sticky = h.sess.sticky.sessionBindings
+	h.rt.bindings = fake
+	kongPlanPendingReselects.m = map[string]kongPlanReselect{}
+
+	// R2 先选到 2 并通过条件替换把绑定从 1 改到 2。
+	selR2 := h.sess.selectAccount(t, context.Background(), "s1")
+	require.Equal(t, int64(2), selR2.Account.ID)
+	require.Equal(t, int64(2), h.sess.sticky.sessionBindings["openai:s1"])
+
+	// R1 更早因 1 入层跳过（携带 kongPlanReselectFrom=1），排队等到 3 后才准入写绑定：
+	// 条件替换看到当前值已是 2 != 1 返回 false，但仍视为已处理，不得退回无条件普通绑定覆盖成 3。
+	group := int64(1)
+	selR1 := &AccountSelectionResult{kongPlanReselectFrom: 1}
+	require.NoError(t, h.sess.svc.BindStickySessionAfterProfitAdmission(KongPlanReselectCtx(context.Background(), selR1), &group, "s1", 3))
+	require.Equal(t, []string{"1|openai:s1|1->2", "1|openai:s1|1->3"}, fake.replaced)
+	require.Equal(t, int64(2), h.sess.sticky.sessionBindings["openai:s1"], "已有更新绑定时不得被较晚的换号结果覆盖")
 }
 
 func TestKongPlanSticky_MarkerKeepsBinding(t *testing.T) {

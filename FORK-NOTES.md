@@ -122,13 +122,8 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 
 ### 可提给上游的流式心跳修复
 
-两个提交，都只改上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之删除。
+发给 Codex 的心跳用保活事件（首个输出之前，心跳写 `event: keepalive` 而不是 SSE 注释，其他客户端仍写注释）。只改上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之删除。
 
-- 合成终止帧前停拍：上游只发裸 `error` 就 EOF 时，`/v1/responses` 透传合成 `response.failed` 之前先停心跳。
-- 发给 Codex 的心跳用保活事件：首个输出之前，心跳写 `event: keepalive` 而不是 SSE 注释，其他客户端仍写注释。
-
-- **透传主循环经心跳安装前取得的 writer（`w`）写出**，这种写法不会自动停拍：不经 `c.Writer` 的写出之前都要先 `stopKeepalive()`。
-  上游在透传里新增这类写出点时照此处理。
 - **Codex 的流空闲计时（缺省 300 秒）只被解析出来的事件重置，注释不算**。上游静默超过 300 秒（账号被开输出审核时，首个字节
   要等全部生成完）而网关只发注释，Codex 会断开重连、白跑一次。`/v1/responses` 透传（含 Codex 的流式压缩）经
   `startOpenAISSEKeepalive` 发心跳，已覆盖；`handleStreamingResponse`（非透传）自己写注释心跳，没有改，账号关掉透传时这个问题会回来。
@@ -151,16 +146,9 @@ codex turn-state 按账号隔离（含 WebSocket）、按 WS 的 `codex.rate_lim
 
 ### 可提给上游的推理档位记录修正
 
-用量记录里的推理档位取实际生效的值。两个提交只改上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之
-删除。
+用量记录里的 `requested_reasoning_effort` 识别 Codex Ultra（报文里只是 xhigh 或 max，从 `X-Codex-Turn-Metadata` 头认出并记成 `ultra`，只覆盖 HTTP 入口）。只改上游文件、不引用任何 fork 符号；上游合并后 rebase 时丢掉，这一小节随之删除。
 
-- **两列的含义**：`reasoning_effort` 是发往上游、实际生效的档位，以 input 里最后一条 `configuration_update` 为准；GPT-6.3
-  持久推理在报文里是 `disabled`，记成 `persistent`。`requested_reasoning_effort` 是客户端要的档位；Codex 的 Ultra 在报文里只是
-  xhigh 或 max，从 `X-Codex-Turn-Metadata` 头认出，记成 `ultra`（只覆盖 HTTP 入口）。
-- **只用于记录、按档位计费的倍率和首个输出超时的取值，不写回请求体**：倍率看的是 `reasoning_effort`（实际生效的档位），Ultra 不影响。上游不认 `persistent` 这个值。归一化函数（`normalizeOpenAIReasoningEffortForModel`
-  等）同时用于协议转换，不能在那里改。上游新增取档位来记录的位置时，用 `extractOpenAIReasoningEffort*` 与
-  `CanonicalRequestedReasoningEffort*`。
-- **响应回显的档位不能当来源**：会话中途改档后，上游回显的仍是顶层字段的值。
+- **只用于记录，不写回请求体、不影响计费倍率与超时**：倍率与首字超时看的是 `reasoning_effort`（实际生效的档位），Ultra 不影响。上游若改 `bindRequestedReasoningEffort*` 的入参或上下文注入，保持 Ultra 优先覆盖 `requested_reasoning_effort` 且不挂起 `pendingPersistent`。
 
 ### codex 票的被动观测
 
@@ -667,6 +655,14 @@ fork 的节奏账本、计划存储、余额刷新器、指纹巡测与降档哨
 
 - `cmd/server/main.go`：默认不启用上游 Unix 蓝绿监督器（`os.Getenv("KONG_ALLOW_SUPERVISOR") == "1" && graceful.ShouldSupervise()`），确保线上始终单进程运行。
 - `cmd/server/wire_gen.go`：后台周期任务（`KongFingerprintMonitor`、`KongPlanBalanceRefresher`）挂在 `backgroundSteps`，请求支撑与准入组件（`KongTicketObserver`、`KongOpenAIAccountPace`、`KongRequestLiveness`、`KongCodexCatalog`、`KongDowngradeGuard`、`KongDispatchBudget`）挂在 `requestSupportSteps`，两者均在 `infraSteps` 关闭 Redis / Ent 之前完成。
+
+### 上游安全拒绝默认不计入自动封号
+
+上游将非生图 OpenAI 安全拒绝（含模型层 `refusal`）、`cyber_policy`、`claude_safeguard` 默认计入用户自动封号计数。自用号池不希望偶发上游拒答误封自己的账号，本 fork 将该选项默认关闭（仅留证，不计入封号）：
+
+- `backend/internal/service/content_moderation.go`：`defaultContentModerationConfig()` 中 `CyberPolicyExcludeFromBanCount` 默认 `true`；`parseContentModerationConfig` 先构造默认配置再反序列化，空配置或不含该键的旧 JSON 均保持 `true`，显式配置为 `false` 时才计入封号。
+- `frontend/src/views/admin/RiskControlView.vue`：表单初始值与缺省回退同步为 `true`。
+- 测试：`content_moderation_kong_test.go` 守住空配置与旧 JSON 默认不封号；上游的 `claude_safeguard_audit_test.go`、`content_moderation_cyber_test.go`、`content_moderation_test.go`、`gateway_claude_safeguard_test.go` 对应断言已对齐。
 
 ## 本地验证的已知差异
 
